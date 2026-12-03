@@ -13,6 +13,9 @@
 #   ocgw.sh          (fw3 include) enabled and the portal rules are not there: block until the daemon is up
 # CGI (lighttpd) and cron run with a reduced PATH: uci, iptables, tc, insmod live in /sbin and /usr/sbin
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+# cron runs vpncli.sh and this script in the same second: without -w iptables fails at once on the xtables lock
+iptables() { command iptables -w "$@"; }
+ip6tables() { command ip6tables -w "$@"; }
 D=/data/omnicap-gw         # writable: certificate for the secure login (from omnicap or the web UI)
 LOG=/tmp/omnicap-gw.log
 # Binary: in the firmware image or, on a unit installed in the field, in $D.

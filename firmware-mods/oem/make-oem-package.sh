@@ -1,11 +1,12 @@
 #!/bin/bash
-# make-oem-package.sh - builds the single zip for the manufacturer with the three H3S features:
-#   network parameter (netparam), management VPN (tunlite + OpenVPN) and captive portal (omnicap-gw).
+# make-oem-package.sh - builds the single zip for the manufacturer with the four H3S features:
+#   network parameter (netparam), management VPN (tunlite + OpenVPN), captive portal (omnicap-gw) and
+#   outbound VPN (vpncli).
 #   -> dist/h3s-firmware-oem-<date>.zip  (replaces the earlier netparam-oem-*.zip: same netparam files)
 #
 # Zip contents (English, except the UI strings):
 #   IMPLEMENTATION.md  REQUIREMENTS.md  screenshots/  VERSION.txt
-#   files/   final files at their device path = factory originals + the 3 features applied
+#   files/   final files at their device path = factory originals + the 4 features applied
 #   merge/   apply scripts for when the manufacturer's sources of the shared files differ
 # For H3S only (not in the zip): dist/MANIFEST.md5 (expected MD5 on the device, read by tools/verify-firmware.sh).
 set -euo pipefail
@@ -26,13 +27,16 @@ echo "$vcs" | grep -q "vcs.revision=$(git -C "$FM" rev-parse HEAD)" && echo "$vc
 	{ echo "ERROR: commit first, the package must come from a clean HEAD:" >&2; git -C "$FM" status --short >&2; exit 1; }
 
 rm -rf "$OUT" "$OUT.zip" "$NEW"; mkdir -p "$OUT" "$NEW"
-# 1) new files of the two modules, at their device path (binaries built/taken here)
+# 1) new files of the three modules, at their device path (binaries built/taken here)
 install -D -m 0755 "$BUILD/omnicap-gw"                 "$NEW/usr/sbin/omnicap-gw"
 install -D -m 0755 "$FM/tunlite/bin/openvpn"           "$NEW/usr/sbin/openvpn"
 install -D -m 0755 "$FM/omnicap-gw/device/ocgw.sh"     "$NEW/usr/sbin/ocgw.sh"
 install -D -m 0755 "$FM/tunlite/device/tunvpn.sh"      "$NEW/usr/sbin/tunvpn.sh"
+install -D -m 0755 "$FM/vpncli/device/vpncli.sh"       "$NEW/usr/sbin/vpncli.sh"
+install -D -m 0755 "$FM/vpncli/bin/wireguard-go"       "$NEW/usr/sbin/wireguard-go"
+install -D -m 0755 "$FM/vpncli/bin/wg"                 "$NEW/usr/sbin/wg"
 install -D -m 0644 "$FM/tunlite/bin/tunlite.ko"        "$NEW/lib/modules/5.4.288+/tunlite.ko"
-for m in omnicap-gw tunlite; do cp -a "$FM/$m/rootfs/system" "$NEW/"; done
+for m in omnicap-gw tunlite vpncli; do cp -a "$FM/$m/rootfs/system" "$NEW/"; done
 
 # 2) merge/: apply scripts + strings, usable on the manufacturer's own sources
 mkdir -p "$OUT/merge/netparam" "$OUT/merge/vpn-portal/i18n"
@@ -44,9 +48,10 @@ sed -i 's#NEW=$(cd "$HERE/../files" \&\& pwd)#NEW=$(cd "$HERE/../../files" \&\& 
 grep -q '"$HERE/../../files"' "$OUT/merge/vpn-portal/apply-to-rootfs.sh"
 cp -a "$FM/tunlite/i18n" "$OUT/merge/vpn-portal/i18n/tunvpn"
 cp -a "$FM/omnicap-gw/i18n" "$OUT/merge/vpn-portal/i18n/omnicapgw"
+cp -a "$FM/vpncli/i18n" "$OUT/merge/vpn-portal/i18n/vpncli"
 chmod 0755 "$OUT"/merge/*/apply-to-rootfs.sh
 
-# 3) files/ = factory originals of the shared files + the 3 features
+# 3) files/ = factory originals of the shared files + the 4 features
 mkdir -p "$OUT/files"
 cp -a "$FM/netparam/factory/system" "$OUT/files/"
 cp -a "$HERE/factory/system" "$OUT/files/"
@@ -58,6 +63,7 @@ mkdir -p "$HERE/dist/stage-merge/i18n"; cp "$HERE/apply-to-rootfs.sh" "$HERE/dis
 rm -rf "$HERE/dist/stage-merge/new"; ln -s "$NEW" "$HERE/dist/stage-merge/new"
 cp -a "$FM/tunlite/i18n" "$HERE/dist/stage-merge/i18n/tunvpn" 2>/dev/null || true
 cp -a "$FM/omnicap-gw/i18n" "$HERE/dist/stage-merge/i18n/omnicapgw" 2>/dev/null || true
+cp -a "$FM/vpncli/i18n" "$HERE/dist/stage-merge/i18n/vpncli" 2>/dev/null || true
 sh "$HERE/dist/stage-merge/apply-to-rootfs.sh" "$OUT/files"
 rm -rf "$HERE/dist/stage-merge" "$NEW"
 
@@ -71,7 +77,7 @@ mkdir -p "$OUT/screenshots"; cp "$HERE"/screenshots/*.png "$OUT/screenshots/"
   cat "$FM/netparam/factory/UNCHANGED.md5" | grep -v ui_mifi.xml ) > "$HERE/dist/MANIFEST.md5"
 
 rev=$(git -C "$HERE" log -1 --format='%h %cd' --date=short)
-printf 'H3S firmware features (network parameter, management VPN, captive portal) - package %s\nSource: H3S repository, commit %s\nStart with IMPLEMENTATION.md. Adds management VPN + captive portal; network parameter files unchanged from netparam-oem-2026-11-24.\n' \
+printf 'H3S firmware features (network parameter, management VPN, captive portal, outbound VPN) - package %s\nSource: H3S repository, commit %s\nStart with IMPLEMENTATION.md. Adds management VPN + captive portal + outbound VPN; network parameter files unchanged from netparam-oem-2026-11-24.\n' \
 	"$NAME" "$rev" > "$OUT/VERSION.txt"
 
 python3 - "$HERE/dist" "$NAME" <<'PY'

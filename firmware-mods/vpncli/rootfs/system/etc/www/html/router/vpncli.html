@@ -1,0 +1,86 @@
+<html>
+	<head>
+		<script type="text/javascript">
+			function redirect() {
+				var nowUrl = window.location.href;
+				if (nowUrl.indexOf('/html/') != -1) {
+					window.location.href = window.location.protocol + "//" + window.location.host;
+				}
+			}
+			redirect();
+		</script>
+	</head>
+	<body>
+		<label id="lt_VPNC_title" class="title"></label>
+		<div class="noteBox">
+			<p id="lt_VPNC_note" class="note_list"></p>
+			<p id="lt_VPNC_wgMissing" class="note_list" style="display:none;color:#c00"></p>
+		</div>
+		<div class="wps_group">
+			<input type="checkbox" id="vpncEnable">
+			<span id="lt_VPNC_enable"></span>
+		</div>
+		<div class="wps_group">
+			<span class="wps_title" id="lt_VPNC_state"></span>
+			<span id="vpncState"></span>
+			<div id="vpncWarn" style="font-size:11px;color:#c00;margin-top:2px"></div>
+		</div>
+		<div class="wps_group">
+			<input type="checkbox" id="vpncAllowDown">
+			<span id="lt_VPNC_allowDown"></span>
+			<div id="lt_VPNC_allowDownNote" style="font-size:11px;color:#777;margin-top:2px"></div>
+		</div>
+
+		<label id="lt_VPNC_secProfiles" class="subttl"></label>
+		<table width="100%" class="dataTbl10 example table-stripeclass:alternate" style="margin-top:5px">
+			<thead>
+				<tr>
+					<th id="lt_VPNC_colActive"></th>
+					<th id="lt_VPNC_colName"></th>
+					<th id="lt_VPNC_colType"></th>
+					<th id="lt_VPNC_colServer"></th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody id="vpncProfiles"></tbody>
+		</table>
+		<div class="wps_group">
+			<label id="lt_VPNC_user"></label>
+			<input type="text" id="vpncUser" class="txtEditBox" maxlength="64" autocomplete="off">
+			<div id="lt_VPNC_userNote" style="font-size:11px;color:#777;margin-top:2px"></div>
+		</div>
+		<div class="wps_group">
+			<label id="lt_VPNC_pass"></label>
+			<input type="password" id="vpncPass" class="txtEditBox" maxlength="128" autocomplete="new-password">
+			<div id="lt_VPNC_keepBlank" style="font-size:11px;color:#777;margin-top:2px"></div>
+		</div>
+		<div class="buttonRow1">
+			<input type="button" id="lt_VPNC_btnReconnect" class="btn-apply">
+			<input type="button" id="lt_btnApply" class="btn-apply">
+		</div>
+
+		<label id="lt_VPNC_secUpload" class="subttl"></label>
+		<div class="wps_group">
+			<label id="lt_VPNC_file"></label>
+			<input type="file" id="vpncFile" accept=".ovpn,.conf">
+		</div>
+		<div class="wps_group">
+			<label id="lt_VPNC_name"></label>
+			<input type="text" id="vpncName" class="txtEditBox" maxlength="24" autocomplete="off">
+			<select id="vpncType">
+				<option value="ovpn">OpenVPN (.ovpn)</option>
+				<option value="wg">WireGuard (.conf)</option>
+			</select>
+			<div id="lt_VPNC_nameNote" style="font-size:11px;color:#777;margin-top:2px"></div>
+		</div>
+		<div class="wps_group">
+			<textarea id="vpncContent" rows="6" style="width:520px;font-family:monospace;font-size:11px"></textarea>
+		</div>
+		<div class="buttonRow1">
+			<input type="button" id="lt_VPNC_btnUpload" class="btn-apply">
+		</div>
+
+		<label id="lt_VPNC_secLog" class="subttl"></label>
+		<pre id="vpncLog" style="font-size:11px;white-space:pre-wrap;word-break:break-all;max-width:640px;height:260px;overflow:auto;border:1px solid #ccc;background:#f7f7f7;padding:6px;margin-top:5px"></pre>
+	</body>
+</html>

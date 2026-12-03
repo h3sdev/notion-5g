@@ -46,7 +46,7 @@ import (
 
 type Config struct {
 	LanIf          string   // br-lan
-	WanIf          string   // ccinet0 (upload shaping)
+	WanIf          string   // upload shaping: exit interface in use (exitif.go), ccinet0 until known
 	RouterIP       string   // 192.168.1.1
 	ListenPort     int      // 8002
 	PortalURL      string   // https://cautivo.h3s-iot.com/portal/<ref> (no trailing /login)
@@ -166,6 +166,10 @@ func loadUCI(pkg string) (*Config, error) {
 // ---------------------------------------------------------------- shell helpers
 
 func sh(name string, args ...string) (string, error) {
+	// wait for the xtables lock: ocgw.sh and vpncli.sh run from cron in the same second
+	if name == "iptables" || name == "ip6tables" {
+		args = append([]string{"-w"}, args...)
+	}
 	out, err := exec.Command(name, args...).CombinedOutput()
 	if err != nil {
 		return string(out), fmt.Errorf("%s %s: %v: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
@@ -381,10 +385,12 @@ func (g *Gateway) setupFirewall() error {
 		append([]string{"-A", chainNat}, exemptMatch...),
 		{"-A", chainNat, "-m", "set", "--match-set", setBypass, "src", "-j", "RETURN"},
 		{"-A", chainNat, "-m", "set", "--match-set", setAuth, "src,src", "-j", "RETURN"},
-		{"-A", chainNat, "-d", c.RouterIP, "-j", "RETURN"},
-		{"-A", chainNat, "-m", "set", "--match-set", setWG, "dst", "-j", "RETURN"},
+		// DNS before the router-IP return: queries to the router must end here (dnsmasq), or the outbound VPN's
+		// DNAT (vpncli VPNCLI_DNS, later in PREROUTING) sends them to the VPN DNS and chainFwd rejects them
 		{"-A", chainNat, "-p", "udp", "--dport", "53", "-j", "REDIRECT", "--to-ports", "53"},
 		{"-A", chainNat, "-p", "tcp", "--dport", "53", "-j", "REDIRECT", "--to-ports", "53"},
+		{"-A", chainNat, "-d", c.RouterIP, "-j", "RETURN"},
+		{"-A", chainNat, "-m", "set", "--match-set", setWG, "dst", "-j", "RETURN"},
 		{"-A", chainNat, "-p", "tcp", "--dport", "80", "-j", "REDIRECT", "--to-ports", strconv.Itoa(c.ListenPort)},
 	}
 	for _, r := range nrules {
@@ -622,14 +628,8 @@ func (g *Gateway) applyShaping(s *Session) {
 			"handle", fmt.Sprintf("800::%x", 0x100+s.Slot), "u32", "match", "ip", "dst", s.IP+"/32", "flowid", cls)
 	}
 	if s.UpKbit > 0 {
-		mark := fmt.Sprintf("0x%x/0x%x", (0x01000000*(s.Slot+1))&markMask, markMask)
-		shq("iptables", "-t", "mangle", "-A", chainMark, "-s", s.IP, "-j", "MARK", "--set-xmark", mark)
-		r := htbRoot(g.cfg.WanIf, true)
-		cls := fmt.Sprintf("%s:%x", r, 0x100+s.Slot)
-		shq("tc", "class", "replace", "dev", g.cfg.WanIf, "parent", r+":", "classid", cls, "htb",
-			"rate", fmt.Sprintf("%dkbit", s.UpKbit), "ceil", fmt.Sprintf("%dkbit", s.UpKbit))
-		shq("tc", "filter", "add", "dev", g.cfg.WanIf, "parent", r+":", "protocol", "ip", "prio", "3",
-			"handle", mark, "fw", "flowid", cls)
+		shq("iptables", "-t", "mangle", "-A", chainMark, "-s", s.IP, "-j", "MARK", "--set-xmark", upMark(s))
+		upShaping(s, g.cfg.WanIf, true)
 	}
 }
 
@@ -639,12 +639,29 @@ func (g *Gateway) removeShaping(s *Session) {
 			"handle", fmt.Sprintf("800::%x", 0x100+s.Slot), "u32")
 		shq("tc", "class", "del", "dev", g.cfg.LanIf, "classid", fmt.Sprintf("%s:%x", r, 0x100+s.Slot))
 	}
-	mark := fmt.Sprintf("0x%x/0x%x", (0x01000000*(s.Slot+1))&markMask, markMask)
-	shq("iptables", "-t", "mangle", "-D", chainMark, "-s", s.IP, "-j", "MARK", "--set-xmark", mark)
-	if r := htbRoot(g.cfg.WanIf, false); r != "" {
-		shq("tc", "filter", "del", "dev", g.cfg.WanIf, "parent", r+":", "protocol", "ip", "prio", "3",
-			"handle", mark, "fw")
-		shq("tc", "class", "del", "dev", g.cfg.WanIf, "classid", fmt.Sprintf("%s:%x", r, 0x100+s.Slot))
+	shq("iptables", "-t", "mangle", "-D", chainMark, "-s", s.IP, "-j", "MARK", "--set-xmark", upMark(s))
+	upShaping(s, g.cfg.WanIf, false)
+}
+
+func upMark(s *Session) string {
+	return fmt.Sprintf("0x%x/0x%x", (0x01000000*(s.Slot+1))&markMask, markMask)
+}
+
+// upShaping adds (or removes) the upload class + fw filter of a session on the exit interface dev.
+func upShaping(s *Session, dev string, add bool) {
+	mark := upMark(s)
+	if add {
+		r := htbRoot(dev, true)
+		cls := fmt.Sprintf("%s:%x", r, 0x100+s.Slot)
+		shq("tc", "class", "replace", "dev", dev, "parent", r+":", "classid", cls, "htb",
+			"rate", fmt.Sprintf("%dkbit", s.UpKbit), "ceil", fmt.Sprintf("%dkbit", s.UpKbit))
+		shq("tc", "filter", "add", "dev", dev, "parent", r+":", "protocol", "ip", "prio", "3",
+			"handle", mark, "fw", "flowid", cls)
+		return
+	}
+	if r := htbRoot(dev, false); r != "" {
+		shq("tc", "filter", "del", "dev", dev, "parent", r+":", "protocol", "ip", "prio", "3", "handle", mark, "fw")
+		shq("tc", "class", "del", "dev", dev, "classid", fmt.Sprintf("%s:%x", r, 0x100+s.Slot))
 	}
 }
 
@@ -1213,6 +1230,7 @@ func (g *Gateway) retryStops() {
 // tick: counters, limits, interim updates, firewall self-heal.
 func (g *Gateway) tick() {
 	g.ensureFirewall()
+	g.syncExitIf()
 	up, down, counted := readCounters()
 	var ended []struct {
 		s     *Session
@@ -1596,6 +1614,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("config: %v", err)
 	}
+	cfg.WanIf = currentExitIf(cfg.WanIf)
 	g := &Gateway{cfg: cfg, sessions: map[string]*Session{}, slots: map[int]bool{}, wgByHost: map[string][]string{},
 		fails: map[string][]time.Time{}, connSem: make(chan struct{}, 64), connIP: map[string]int{}, started: time.Now(), uciPkg: *uciPkg,
 		pull: pullStatus{Interval: defaultPullInterval}}

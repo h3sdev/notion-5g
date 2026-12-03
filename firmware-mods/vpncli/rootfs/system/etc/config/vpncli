@@ -1,0 +1,5 @@
+
+config vpncli 'main'
+	option enabled '0'
+	option allow_down '0'
+	option active ''

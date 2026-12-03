@@ -7,6 +7,7 @@
 #
 # Usage (sourced): webui_add <menu_id> <implFunction> <js_path> <i18n_dir> <key_prefix>...
 #                  webui_remove <menu_id> <js_path> <key_prefix>...
+#        WEBUI_ANCHOR=<menu_id> (optional): put the menu entry after that one instead of mVPN (mVPN if it is absent)
 # Needs RSH (path to scripts/rsh.sh, NOTION_PASS set).
 
 WWW=/system/etc/www
@@ -33,9 +34,10 @@ for l in es en cn; do
 	for k in "$@"; do grep -v "^$k" $p > $p.tmp || true; cat $p.tmp > $p; rm -f $p.tmp; done
 done
 [ "$op" = add ] || exit 0
-grep -q "id=.mVPN." $x
+a=${A:-mVPN}; grep -q "id=.$a." $x || a=mVPN
+grep -q "id=.$a." $x
 awk -v line="                    <ThirdlevelMenu id=\x27$id\x27 implFunction=\x27$fn\x27 type=\x27submenuabsent\x27/>" \
-	"{print} /id=.mVPN./{print line}" $x > $x.tmp && cat $x.tmp > $x && rm -f $x.tmp
+	"{print} /id=.$a./{print line}" $x > $x.tmp && cat $x.tmp > $x && rm -f $x.tmp
 awk -v line="		<script type=\"text/javascript\" src=\"$js\" language=\"javascript\"></script>" \
 	"{print} /js\/panel\/router\/vpn.js/{print line}" $i > $i.tmp && cat $i.tmp > $i && rm -f $i.tmp
 grep -q -F "$js" $i
@@ -53,7 +55,7 @@ webui_add() {
 	for lang in es en cn; do
 		"$RSH" "cat > /tmp/webui-i18n-${id}_${lang}.properties" < "$i18n/Messages_$lang.properties"
 	done
-	"$RSH" "sh /tmp/webui-edit.sh add '$id' '$fn' '$js' /tmp/webui-i18n-$id $*; rm -f /tmp/webui-edit.sh"
+	"$RSH" "A='${WEBUI_ANCHOR:-mVPN}' sh /tmp/webui-edit.sh add '$id' '$fn' '$js' /tmp/webui-i18n-$id $*; rm -f /tmp/webui-edit.sh"
 }
 
 webui_remove() {

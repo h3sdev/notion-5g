@@ -413,6 +413,7 @@ func (g *Gateway) serveAdmin() {
 				body = []byte(`{"result":"ok"}`)
 			case "/admin/reapply": // fw3 include (ocgw.sh): rules flushed by a firewall reload, put them back now
 				g.ensureFirewall()
+				g.syncExitIf()
 				body = []byte(`{"result":"ok"}`)
 			case "/admin/fetchcert":
 				if err := g.fetchCert(); err != nil {

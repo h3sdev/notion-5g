@@ -2,10 +2,11 @@
 
 **Product:** Notion 5G CPE (H3S P52HL, ASR1901) · **Requested by:** H3S (Colombia)
 
-This package adds **two** features to the firmware: the **management VPN** and the **captive portal**.
+This package adds **three** features to the firmware: the **management VPN**, the **captive portal** and the
+**outbound VPN**.
 
 The network parameter (TTL) was already delivered in `netparam-oem-2026-11-24.zip`. Its files are included here
-byte-for-byte unchanged, only because the three features edit the same web UI files (`index.html`,
+byte-for-byte unchanged, only because the features edit the same web UI files (`index.html`,
 `config/firewall`, `Messages_*.properties`). Those shared files in this package are the ones you already have with
 lines **added and none removed**: replace them and the network parameter keeps working as before.
 
@@ -14,17 +15,19 @@ lines **added and none removed**: replace them and the network parameter keeps w
 | Network parameter | Router → System Settings → Diagnostics, section "Parámetro de red" | already delivered, unchanged (included only for the shared files) |
 | Management VPN | Router → Advanced Settings → "VPN de gestión" (below "VPN") | OpenVPN client to a management server chosen by the operator (empty by default) |
 | Captive portal | Router → Advanced Settings → "Portal cautivo" (below "VPN") | Wi-Fi/LAN clients must log in on the H3S portal (RADIUS) before browsing |
+| Outbound VPN | Router → Advanced Settings → "VPN de salida" (below "Portal cautivo") | Wi-Fi/LAN clients browse through a commercial VPN (OpenVPN or WireGuard profile, e.g. Surfshark); the router's own traffic stays on the WAN |
 
 Provisioning of the captive portal is one step in the web UI: the technician pastes the install URL of the
 location (from the H3S omnicap panel) and the device identifier, presses "Registrar en omnicap", and the device
 registers itself and receives all its settings (this needs the omnicap version with OpenWrt support).
 
-**Default state: both features disabled and empty.** A unit leaves the factory with the management VPN off
-and the captive portal off, so the LAN works exactly as today. H3S enables and provisions them from the web UI
+**Default state: all features disabled and empty.** A unit leaves the factory with the management VPN, the
+captive portal and the outbound VPN off and without profiles, so the LAN works exactly as today. H3S enables and provisions them from the web UI
 only on the units of customers who ask for them.
 
 The firmware must ship **without any H3S data**: no VPN server, user, password or CA certificate, and no portal
-URL, RADIUS server, secret or certificate. H3S enters all of that in the web UI when the unit is provisioned.
+URL, RADIUS server, secret or certificate, and no outbound VPN profile or credentials. H3S enters all of that in
+the web UI when the unit is provisioned.
 The default configuration files in this package are already empty; do not fill them in.
 
 Everything was tested on a unit with the firmware built 2026-08-17 (kernel built 2026-08-19): provisioning from
@@ -53,6 +56,18 @@ you may leave `tunlite.ko` out.
 the LAN ports chosen in the web UI (the kernel has no `br_netfilter`/`physdev`), to bind each client's access
 to its IP and MAC, and to close the router's admin services (web UI, SSH) to hotspot clients.
 
+## Step 1b — WireGuard for the outbound VPN (nothing to build)
+
+WireGuard profiles work with this package as it is, like OpenVPN: it ships `/usr/sbin/wireguard-go` (userspace
+WireGuard 0.0.20250522; it uses the TUN device of Step 1) and `/usr/sbin/wg` (wireguard-tools 1.0.20250521, `wg`
+only, no wg-quick), both built by H3S. Nothing else is needed.
+
+Optional, faster: if you add `kmod-wireguard` (the 5.4 backport `wireguard-linux-compat`) to the image,
+`vpncli.sh` uses the kernel module automatically and `wireguard-go` stays unused. Not required.
+
+**Keep in the image** (already present): `xt_TCPMSS`, `xt_nat`, `xt_MASQUERADE`, `xt_conntrack`, `ip6t_REJECT`,
+and the fw3 custom chains (`forwarding_rule`): the outbound VPN uses them.
+
 ## Step 2 — copy `files/` into the image
 
 `files/` mirrors the device filesystem: `files/X` must end up as `/X` on the device, with the same mode.
@@ -62,24 +77,31 @@ files/usr/sbin/omnicap-gw                                new       0755   captiv
 files/usr/sbin/openvpn                                   new       0755   OpenVPN 2.6.23 (mbed TLS 3.6.8, needs only libc and libgcc_s)
 files/usr/sbin/ocgw.sh                                   new       0755   start/stop/watchdog of the captive portal
 files/usr/sbin/tunvpn.sh                                 new       0755   start/stop/watchdog of the management VPN
+files/usr/sbin/vpncli.sh                                 new       0755   profiles, start/stop/watchdog and rules of the outbound VPN
+files/usr/sbin/wireguard-go                              new       0755   userspace WireGuard 0.0.20250522 (static ARM binary), see Step 1b
+files/usr/sbin/wg                                        new       0755   wireguard-tools 1.0.20250521 (needs only libc and libgcc_s)
 files/lib/modules/5.4.288+/tunlite.ko                    new       0644   only for the current kernel, see Step 1
 files/system/etc/config/omnicapgw                        new       0644   captive portal settings (empty)
 files/system/etc/config/tunvpn                           new       0644   management VPN settings (empty)
+files/system/etc/config/vpncli                           new       0644   outbound VPN settings (disabled, no profile)
 files/system/etc/config/netparam                         new       0644   network parameter (as before)
-files/system/etc/config/firewall                         replaces  0644   network parameter (as before) + captive portal include
+files/system/etc/config/firewall                         replaces  0644   network parameter (as before) + captive portal and outbound VPN includes
 files/system/etc/firewall.netparam.sh                    new       0755   network parameter (as before)
-files/system/etc/crontabs/root                           replaces  0644   + 2 lines
+files/system/etc/crontabs/root                           replaces  0644   + 3 lines
 files/system/etc/www/omnicapgw.cgi                       new       0755
 files/system/etc/www/tunvpn.cgi                          new       0755
+files/system/etc/www/vpncli.cgi                          new       0755
 files/system/etc/www/netparam.cgi                        new       0755
 files/system/etc/www/html/router/omnicapgw.html          new       0644
 files/system/etc/www/html/router/tunvpn.html             new       0644
+files/system/etc/www/html/router/vpncli.html             new       0644
 files/system/etc/www/html/router/netparam.html           new       0644
 files/system/etc/www/js/panel/router/omnicapgw.js        new       0644
 files/system/etc/www/js/panel/router/tunvpn.js           new       0644
+files/system/etc/www/js/panel/router/vpncli.js           new       0644
 files/system/etc/www/js/panel/router/netparam.js         new       0644
-files/system/etc/www/index.html                          replaces  0644   + 3 <script> lines
-files/system/etc/www/xml/ui_mifi.xml                     replaces  0644   + 2 menu entries
+files/system/etc/www/index.html                          replaces  0644   + 4 <script> lines
+files/system/etc/www/xml/ui_mifi.xml                     replaces  0644   + 3 menu entries
 files/system/etc/www/properties/Messages_es.properties   replaces  0644   + strings
 files/system/etc/www/properties/Messages_en.properties   replaces  0644   + strings
 files/system/etc/www/properties/Messages_cn.properties   replaces  0644   + strings
@@ -108,28 +130,35 @@ Both scripts are idempotent: on a tree that already has the network parameter (y
 
 The additions are:
 
-- `index.html`: 3 `<script>` lines (netparam.js after `sipalg.js`; tunvpn.js and omnicapgw.js after `vpn.js`);
-- `xml/ui_mifi.xml`: 2 lines after the `mVPN` entry:
-  `<ThirdlevelMenu id='mMgmtVPN' implFunction='objMgmtVPN' type='submenuabsent'/>` and
-  `<ThirdlevelMenu id='mCaptivePortal' implFunction='objCaptivePortal' type='submenuabsent'/>`;
+- `index.html`: 4 `<script>` lines (netparam.js after `sipalg.js`; tunvpn.js, omnicapgw.js and vpncli.js after
+  `vpn.js`);
+- `xml/ui_mifi.xml`: 3 lines after the `mVPN` entry:
+  `<ThirdlevelMenu id='mMgmtVPN' implFunction='objMgmtVPN' type='submenuabsent'/>`,
+  `<ThirdlevelMenu id='mCaptivePortal' implFunction='objCaptivePortal' type='submenuabsent'/>` and
+  `<ThirdlevelMenu id='mVpnOut' implFunction='objVpnOut' type='submenuabsent'/>`;
 - `Messages_*.properties`: the lines from `merge/*/i18n` at the end;
 - `config/firewall`: 2 include sections at the end: `netparam` (network parameter, as before) and `ocgw`
   (`option type 'script'`, `option path '/usr/sbin/ocgw.sh'`, `option reload '1'`, `option family 'any'`): while
   the captive portal is enabled, it keeps the LAN closed at boot and after each firewall reload until the
-  portal's rules are back (it does nothing in the factory state);
-- `crontabs/root`: 2 lines: `* * * * * /usr/sbin/tunvpn.sh check` and `* * * * * /usr/sbin/ocgw.sh check`.
-  These start both services at boot (within one minute) and restart them if they stop. They do nothing while
+  portal's rules are back (it does nothing in the factory state); after it, `vpncli` (same options, path
+  `/usr/sbin/vpncli.sh`): while the outbound VPN is enabled, it puts its routing and firewall rules back after
+  each firewall reload (it does nothing in the factory state);
+- `crontabs/root`: 3 lines: `* * * * * /usr/sbin/tunvpn.sh check`, `* * * * * /usr/sbin/ocgw.sh check` and
+  `* * * * * /usr/sbin/vpncli.sh check`. These start the services at boot (within one minute) and restart them
+  if they stop. They do nothing while
   the feature is disabled in the web UI, which is the factory state.
 
 ## Step 3 — do not change anything else
 
 - Do not edit, rebuild or translate the files of this package (the UI strings are already in es/en/cn).
 - Do not put any server, user, password, certificate, URL or secret in the image.
-- The services write only to `/data/tunvpn/` and `/data/omnicap-gw/` (created at run time) and to `/tmp`.
-- The captive portal writes `1` to `/sys/kernel/fastpath/fp_forward/bypass_fastpath` when it starts (iptables must
-  see forwarded traffic to count and limit it). Keep that file writable by root.
-- Factory reset must restore `/system/etc/config/tunvpn` and `/system/etc/config/omnicapgw` to the files of this
-  package and delete `/data/tunvpn/` and `/data/omnicap-gw/` (they hold the provisioned certificates).
+- The services write only to `/data/tunvpn/`, `/data/omnicap-gw/` and `/data/vpncli/` (created at run time) and
+  to `/tmp` / `/var/run`.
+- The captive portal and the outbound VPN write `1` to `/sys/kernel/fastpath/fp_forward/bypass_fastpath` while
+  they run (iptables and policy routing must see forwarded traffic). Keep that file writable by root.
+- Factory reset must restore `/system/etc/config/tunvpn`, `/system/etc/config/omnicapgw` and
+  `/system/etc/config/vpncli` to the files of this package and delete `/data/tunvpn/`, `/data/omnicap-gw/` and
+  `/data/vpncli/` (they hold the provisioned certificates, VPN profiles and keys).
 
 ## Step 4 — build and send us the version
 

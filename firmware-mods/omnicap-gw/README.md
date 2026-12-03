@@ -12,7 +12,7 @@ shared fleet secret). One Go binary (3.7 MB, ~4 MB RSS, no net/http), no kernel 
 | `/radius` to the fleet address, `NAS-Identifier` = identity | PAP + Message-Authenticator, `NAS-Identifier`, `Calling-Station-Id` (MAC upper case), `Framed-IP-Address`, `NAS-Port-Type` Wireless-802.11, `Called-Station-Id` hotspot1 |
 | Accounting Start / Interim / Stop, `Class` echoed | same, octets from iptables counters, gigawords, `Acct-Terminate-Cause` |
 | `Session-Timeout`, `Idle-Timeout`, `Acct-Interim-Interval` | enforced by the daemon (10 s tick) |
-| `Mikrotik-Rate-Limit` rx/tx | HTB class per client: download under the `br-lan` root, upload via fwmark under the `ccinet0` root |
+| `Mikrotik-Rate-Limit` rx/tx | HTB class per client: download under the `br-lan` root, upload via fwmark under the root of the exit interface: the outbound VPN tunnel named in `/var/run/vpncli.exitif` (vpncli), else the interface of the main-table default route (mobile, Ethernet or Wi-Fi WAN); re-checked every 10 s and the classes moved when it changes |
 | `Mikrotik-Total-Limit`, `Mikrotik-Xmit-Limit` (+ gigawords) | enforced locally, Stop with NAS-Request |
 | walled garden | `ocgw_wg` ipset (hosts resolved every 5 min; dnsmasq here has no ipset support) |
 
