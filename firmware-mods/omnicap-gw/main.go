@@ -316,12 +316,30 @@ func (g *Gateway) firewallPresent() bool {
 		strings.Contains(fwd6, "-j "+chainFwd) &&
 		strings.Contains(nat, "-j "+chainNat) && strings.Contains(mg, "-j "+chainMark) &&
 		strings.Contains(in, "-j "+chainIn) && strings.Contains(in6, "-j "+chainIn) &&
-		(len(g.cfg.ExcludeIfaces) == 0 || g.portsJumpPresent())
+		(len(g.cfg.ExcludeIfaces) == 0 || g.portsJumpPresent()) && g.chainsComplete()
+}
+
+// chainsComplete: a setup that failed halfway (xtables lock, ...) leaves the jumps of the previous run in
+// place over half-filled chains, an open portal. Rules are appended in order: a chain holding its last rule is whole.
+func (g *Gateway) chainsComplete() bool {
+	for _, l := range []struct{ ipt, table, chain, rule string }{
+		{"iptables", "filter", chainFwd, "-j REJECT --reject-with icmp-port-unreachable"},
+		{"ip6tables", "filter", chainFwd, "-j REJECT --reject-with icmp6-adm-prohibited"},
+		{"iptables", "nat", chainNat, "-j REDIRECT --to-ports " + strconv.Itoa(g.cfg.ListenPort)},
+		{"iptables", "filter", chainIn, "-j REJECT --reject-with icmp-port-unreachable"},
+		{"ip6tables", "filter", chainIn, "-j REJECT --reject-with icmp6-port-unreachable"},
+	} {
+		if out, _ := sh(l.ipt, "-t", l.table, "-S", l.chain); !strings.Contains(out, l.rule+"\n") {
+			return false
+		}
+	}
+	return true
 }
 
 // setupFirewall (re)creates every chain, set and jump. Idempotent.
 func (g *Gateway) setupFirewall() error {
 	c := g.cfg
+	g.blockLAN()
 	for _, t := range []struct{ table, chain string }{{"filter", chainFwd}, {"filter", chainAcct}, {"filter", chainIn}, {"nat", chainNat}, {"mangle", chainMark}} {
 		shq("iptables", "-t", t.table, "-N", t.chain)
 		shq("iptables", "-t", t.table, "-F", t.chain)
@@ -432,6 +450,25 @@ func (g *Gateway) setupFirewall() error {
 	return nil
 }
 
+// blockLAN closes LAN forwarding while setupFirewall rebuilds the chains (it flushes them first), with the
+// same chain and rules as ocgw.sh block; removeDown lifts it once everything is in place. A setup that fails
+// halfway leaves the LAN closed, as when the daemon is down, instead of open.
+func (g *Gateway) blockLAN() {
+	for _, ipt := range []string{"iptables", "ip6tables"} {
+		shq(ipt, "-N", chainDown)
+		shq(ipt, "-F", chainDown)
+		shq(ipt, "-A", chainDown, "-o", "br-lan", "-j", "RETURN")
+		shq(ipt, append([]string{"-A", chainDown}, exemptMatch...)...)
+		for _, m := range g.cfg.BypassMACs {
+			shq(ipt, "-A", chainDown, "-m", "mac", "--mac-source", strings.ToLower(m), "-j", "RETURN")
+		}
+		shq(ipt, "-A", chainDown, "-j", "REJECT")
+		if _, err := sh(ipt, "-C", "FORWARD", "-i", "br-lan", "-j", chainDown); err != nil {
+			shq(ipt, "-I", "FORWARD", "1", "-i", "br-lan", "-j", chainDown)
+		}
+	}
+}
+
 // removeDown deletes the fail-closed block ocgw.sh puts in place while the daemon is not up.
 func removeDown() {
 	for _, ipt := range []string{"iptables", "ip6tables"} {
@@ -451,10 +488,13 @@ func (g *Gateway) ensureFirewall() {
 	if g.firewallPresent() {
 		return
 	}
-	log.Printf("firewall rules missing (fw3 reload?), re-applying")
 	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.firewallPresent() { // the tick and /admin/reapply can both get here: rebuild once
+		return
+	}
+	log.Printf("firewall rules missing (fw3 reload?), re-applying")
 	err := g.setupFirewall()
-	g.mu.Unlock()
 	if err != nil {
 		log.Printf("setup firewall: %v", err)
 	}
