@@ -38,8 +38,10 @@ Network parameter (TTL): already delivered in netparam-oem-2026-11-24; R0–R12 
   (name, port, certificate downloaded from omnicap or pasted), the page shows "Funcionando", the login URL
   (`https://<name>:<port>/login`), the certificate and the connected clients, and can disconnect a client.
 - U6. Outbound VPN: Surfshark OpenVPN `.ovpn` (with the service user/password) and WireGuard `.conf` profiles
-  are uploaded from the page (several, one active); a profile with a directive outside the whitelist (`up`,
-  `script-security`, `plugin`, `PostUp`, ...) is refused; after enabling, the page shows connected, the tunnel IP,
+  are uploaded from the page (several, one active); an OpenVPN profile whose certificates come as separate files
+  (`ca.crt`, `client.crt`, `client.key`, `ta.key`) is uploaded with the optional certificate fields and stored with
+  them inline; a profile with a directive outside the whitelist (`up`, `plugin`, `PostUp`, ...) is refused
+  (`script-security` and `route-delay` are dropped, never honored); after enabling, the page shows connected, the tunnel IP,
   the server, the DNS, the traffic and the log; the password and the private keys are never shown.
 
 ## Behavior
