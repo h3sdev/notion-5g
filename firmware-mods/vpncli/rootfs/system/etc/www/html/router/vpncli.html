@@ -76,6 +76,16 @@
 		<div class="wps_group">
 			<textarea id="vpncContent" rows="6" style="width:520px;font-family:monospace;font-size:11px"></textarea>
 		</div>
+		<div class="wps_group">
+			<label id="lt_VPNC_secCerts"></label>
+			<div id="lt_VPNC_certsNote" style="font-size:11px;color:#777;margin-top:2px"></div>
+			<table style="margin-top:4px">
+				<tr><td><label id="lt_VPNC_ca"></label></td><td><input type="file" class="vpncCert" data-tag="ca" accept=".crt,.pem,.cer"></td></tr>
+				<tr><td><label id="lt_VPNC_cert"></label></td><td><input type="file" class="vpncCert" data-tag="cert" accept=".crt,.pem,.cer"></td></tr>
+				<tr><td><label id="lt_VPNC_key"></label></td><td><input type="file" class="vpncCert" data-tag="key" accept=".key,.pem"></td></tr>
+				<tr><td><label id="lt_VPNC_ta"></label></td><td><input type="file" class="vpncCert" data-tag="ta" accept=".key,.pem"></td></tr>
+			</table>
+		</div>
 		<div class="buttonRow1">
 			<input type="button" id="lt_VPNC_btnUpload" class="btn-apply">
 		</div>

@@ -424,7 +424,9 @@ auth-user-pass        [any argument is dropped; the line is kept bare and marks 
 ```
 
 Accepted but not copied (ours are forced in 5.7): `dev dev-type verb mute route-nopull redirect-gateway
-redirect-private block-outside-dns route route-ipv6 route-metric setenv setenv-safe`.
+redirect-private block-outside-dns route route-ipv6 route-metric setenv setenv-safe script-security route-delay`
+(the last two come in Surfshark's manual-setup export; dropping script-security is safe: run.conf sets
+`script-security 1` and every hook directive is refused).
 
 Inline blocks: only `<ca>` (required, else `no_ca`), `<cert>`, `<key>`, `<tls-auth>`, `<tls-crypt>`. Body lines
 must match `^-----(BEGIN|END) [A-Za-z0-9 ]{1,40}-----$` or `^[A-Za-z0-9+/=]{1,76}$`; `#` lines inside are
@@ -432,7 +434,7 @@ dropped. Any other tag (`<connection>`, `<extra-certs>`, ...) or a file-path for
 tls-crypt/askpass` -> rejected. At least one `remote` (`no_remote`).
 
 Therefore rejected, among everything else: `up down route-up route-pre-down ipchange tls-verify
-auth-user-pass-verify client-connect client-disconnect learn-address script-security plugin management*
+auth-user-pass-verify client-connect client-disconnect learn-address plugin management*
 config cd chroot user group daemon log* status writepid iproute ifconfig* socks-proxy http-proxy
 pkcs11* pkcs12 cryptoapicert comp-lzo compress tmp-dir lladdr engine`.
 A stock Surfshark `.ovpn` (client, dev tun, proto, remote, resolv-retry, remote-random, nobind, tun-mtu,

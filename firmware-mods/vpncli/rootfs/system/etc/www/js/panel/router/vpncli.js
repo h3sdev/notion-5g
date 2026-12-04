@@ -7,6 +7,7 @@
 		var MAX = 16384;
 		var T = function(k){ return jQuery.i18n.prop(k); };
 		var esc = function(s){ return $('<i>').text(s).html(); };
+		var certs = {}; // separate files (alternative to a self-contained .ovpn): tag -> PEM
 
 		this.onLoad = function(){
 			LoadWebPage("html/router/vpncli.html");
@@ -14,6 +15,7 @@
 			$('#lt_VPNC_btnReconnect').click(function(){ post("action=restart", "status"); });
 			$('#lt_VPNC_btnUpload').click(upload);
 			$('#vpncFile').change(readFile);
+			$('.vpncCert').change(readCert);
 			$('#vpncProfiles').on('click', '.vpncDel', function(){
 				post("action=delete&name=" + encodeURIComponent($(this).attr('data-name')), "profiles");
 			});
@@ -60,12 +62,54 @@
 			r.readAsText(f);
 		}
 
+		// ca.crt / client.crt / client.key / ta.key given apart from the .ovpn: keep only their PEM blocks (a client.crt
+		// from easy-rsa starts with a text dump the router refuses)
+		function readCert(){
+			var input = this, f = this.files && this.files[0], tag = $(this).attr('data-tag');
+			delete certs[tag];
+			if(!f){ return; }
+			if(f.size > MAX){ msg(T("lt_VPNC_err_size")); $(input).val(""); return; }
+			var r = new FileReader();
+			r.onload = function(){
+				var pem = (r.result.replace(/\r/g, "").match(/-----BEGIN [A-Za-z0-9 ]+-----[\s\S]*?-----END [A-Za-z0-9 ]+-----/g) || []).join("\n");
+				if(!{ca: /CERTIFICATE/, cert: /CERTIFICATE/, key: /PRIVATE KEY/, ta: /OpenVPN Static key/}[tag].test(pem)){
+					msg(T("lt_VPNC_err_certfile") + " (" + f.name + ")"); $(input).val(""); return;
+				}
+				certs[tag] = pem;
+			};
+			r.readAsText(f);
+		}
+
+		// puts the separate files into the profile as inline blocks, in place of the file references the router
+		// refuses ("ca ca.crt", "tls-auth ta.key 1" -> key-direction 1) or of inline blocks already there
+		function inlineCerts(c){
+			c = c.replace(/\r/g, "");
+			var fail = false;
+			$.each({ca: "ca", cert: "cert", key: "key", ta: "tls-auth|tls-crypt"}, function(k, d){
+				if(!certs[k]){ return; }
+				var ref = c.match(new RegExp("^[ \\t]*(" + d + ")[ \\t]+\\S+([ \\t]+([01]))?[ \\t]*$", "m"));
+				var blk = c.match(new RegExp("<(" + d + ")>"));
+				var tag = ref ? ref[1] : blk ? blk[1] : k;
+				if(k == "ta" && !ref && !blk){ fail = true; return false; } // tls-auth or tls-crypt: the profile must say
+				if(ref){ c = c.replace(ref[0], ref[3] ? "key-direction " + ref[3] : ""); }
+				c = c.replace(new RegExp("<(" + d + ")>[\\s\\S]*?</(" + d + ")>\\n?"), "");
+				c = c.replace(/\n*$/, "\n") + "<" + tag + ">\n" + certs[k] + "\n</" + tag + ">\n";
+			});
+			return fail ? null : c;
+		}
+
 		function upload(){
 			var name = val('#vpncName'), c = $('#vpncContent').val();
 			if(!/^[a-z0-9][a-z0-9_-]{0,23}$/.test(name)){ msg(T("lt_VPNC_err_name")); return; }
+			if(!$.isEmptyObject(certs)){
+				if($('#vpncType').val() != "ovpn"){ msg(T("lt_VPNC_err_certwg")); return; }
+				c = inlineCerts(c);
+				if(c === null){ msg(T("lt_VPNC_err_ta")); return; }
+				$('#vpncContent').val(c); // what is sent stays visible (and editable if the router refuses it)
+			}
 			if(c === "" || c.length > MAX){ msg(T("lt_VPNC_err_size")); return; }
 			post("action=upload&name=" + name + "&type=" + $('#vpncType').val() + "&content=" + encodeURIComponent(c), "profiles", function(){
-				$('#vpncName, #vpncContent, #vpncFile').val("");
+				$('#vpncName, #vpncContent, #vpncFile, .vpncCert').val(""); certs = {};
 			});
 		}
 

@@ -82,7 +82,7 @@ U = {"action": "upload", "name": "zz-cgitest", "type": "ovpn"}
 for field, bad in [("name", "Bad/Name"), ("name", "-x"), ("name", "a" * 25), ("type", "sh")]:
     st, r = call("POST", dict(U, content="client\n", **{field: bad}), sid)
     check(f"upload rejects bad {field} {bad!r}", st == 400 and err(r) == field, f"{st} {r}")
-for word, content in [("up", "client\nup /bin/sh\n"), ("script-security", "client\nscript-security 2\n"),
+for word, content in [("up", "client\nup /bin/sh\n"),
                       ("plugin", "client\nplugin /tmp/x.so\n"), ("route-up", "client\nroute-up /bin/sh\n"),
                       ("tls-verify", "client\ntls-verify /bin/sh\n"), ("up", "client\r\nup /bin/sh\r\n")]:
     st, r = call("POST", dict(U, content=content), sid)

@@ -67,12 +67,15 @@ suite() {
 
 	# --- ovpn: every hook / dangerous directive rejected
 	for d in up down route-up route-pre-down ipchange tls-verify auth-user-pass-verify client-connect client-disconnect \
-		learn-address script-security plugin management management-client config cd chroot user group daemon log \
+		learn-address plugin management management-client config cd chroot user group daemon log \
 		log-append status writepid iproute ifconfig ifconfig-ipv6 socks-proxy http-proxy pkcs11-providers pkcs12 \
 		cryptoapicert comp-lzo compress tmp-dir lladdr engine ca cert key tls-auth tls-crypt askpass auth-user-pass-optional \
 		pull-filter push route-up-delay up-delay x509-username-field; do
 		mk "$d /tmp/evil.sh"; expect "err=directive:$d" "ovpn $d" parse ovpn "$T/x.ovpn"
 	done
+	# script-security / route-delay (Surfshark manual-setup export) are dropped, not refused
+	mk "script-security 2\nroute-delay 5"; out=$(VPNCLI_DIR=$T/d $SH "$S" parse ovpn "$T/x.ovpn")
+	printf '%s\n' "$out" | grep -q -e '^script-security' -e '^route-delay' -e '^err=' && bad "script-security/route-delay not dropped: $out" || ok
 	# --- smuggling
 	mk "remote a.example.com 1194\rup /tmp/evil.sh"; expect "err=args:remote" "CR inside a line" parse ovpn "$T/x.ovpn"
 	mk "\rup /tmp/evil.sh"; expect "err=directive:up" "CR at line start" parse ovpn "$T/x.ovpn"

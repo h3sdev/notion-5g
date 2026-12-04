@@ -111,7 +111,8 @@ function emit(s) { out = out s "\n" }
 	else if (d == "sndbuf" || d == "rcvbuf") ok = nums(1, 1, 0, 4194304)
 	else if (d == "dhcp-option") ok = na == 2 && a[2] == "DNS" && ip4(a[3])
 	else if (d == "auth-user-pass") { if (!auth++) emit(d); next }
-	else if (d ~ /^(dev|dev-type|verb|mute|route-nopull|redirect-gateway|redirect-private|block-outside-dns|route|route-ipv6|route-metric|setenv|setenv-safe)$/) next
+	# script-security/route-delay: stock in some provider exports; dropped (run.conf forces script-security 1, hooks are refused)
+	else if (d ~ /^(dev|dev-type|verb|mute|route-nopull|redirect-gateway|redirect-private|block-outside-dns|route|route-ipv6|route-metric|setenv|setenv-safe|script-security|route-delay)$/) next
 	else fail("directive:" word(d))
 	if (!ok) fail("args:" word(d))
 	emit(line)
