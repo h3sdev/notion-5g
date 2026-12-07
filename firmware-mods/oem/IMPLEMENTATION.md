@@ -2,6 +2,27 @@
 
 **Product:** Notion 5G CPE (H3S P52HL, ASR1901) · **Requested by:** H3S (Colombia)
 
+## Update over package 2026-11-26 (your firmware 1.199.022_20261201)
+
+You already built `h3s-firmware-oem-2026-11-26.zip` into firmware **1.199.022_20261201** (network parameter,
+management VPN and captive portal). **This package replaces that one completely**: apply all of it over your
+current sources, as described in the steps below. Nothing is removed and there is no file to delete.
+
+What changed since 2026-11-26:
+
+| Change | Files |
+|---|---|
+| **New:** outbound VPN | `/system/etc/config/vpncli`, `/system/etc/www/vpncli.cgi`, `/system/etc/www/html/router/vpncli.html`, `/system/etc/www/js/panel/router/vpncli.js`, `/usr/sbin/vpncli.sh`, `/usr/sbin/wg`, `/usr/sbin/wireguard-go` (+ strings in `merge/vpn-portal/i18n/vpncli/`) |
+| **Fixed:** the captive portal could stay open after a firewall reload | `/usr/sbin/omnicap-gw`, `/usr/sbin/ocgw.sh` (replace both) |
+| **Lines added, none removed** | `/system/etc/config/firewall` (+ `config include 'vpncli'`, 6 lines), `/system/etc/crontabs/root` (+ `vpncli.sh check`, 1 line), `/system/etc/www/index.html` (+ 1 `<script>` line), `/system/etc/www/xml/ui_mifi.xml` (+ 1 menu entry), `/system/etc/www/properties/Messages_{es,en,cn}.properties` (+ strings) |
+| **Unchanged** (same bytes as 2026-11-26) | every other file, including the network parameter and the management VPN (`tunlite.ko`, `openvpn`, `tunvpn.*`) |
+
+Keep the kernel TUN support you already enabled for 1.199.022 (Step 1). WireGuard needs nothing to build (Step 1b).
+If you merge instead of replacing (`merge/` scripts), running them on your 1.199.022 sources only adds what is
+missing; nothing is duplicated.
+
+The rest of this document describes the full package.
+
 This package adds **three** features to the firmware: the **management VPN**, the **captive portal** and the
 **outbound VPN**.
 
