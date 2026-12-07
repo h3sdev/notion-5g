@@ -186,7 +186,10 @@ outbound VPN already use, `/sys/kernel/fastpath/fp_forward/bypass_fastpath`:
 - **Default `0`:** netparam does not touch the fast path.
 - **`1`, with the feature enabled:** `firewall.netparam.sh` writes `1` to `bypass_fastpath` (every forwarded packet
   goes through netfilter and leaves with the value) and records it in `/var/run/netparam.fastpath`. It is
-  re-applied on every firewall reload (R7) and at boot.
+  re-applied on every firewall reload (R7) and at boot. The vendor daemon `/usr/bin/router` writes
+  `bypass_fastpath` once at boot, after the firewall ran this script, so a crontab line
+  `* * * * * /system/etc/firewall.netparam.sh check` writes `1` again within a minute while that marker exists
+  (only then: a change made through the web UI removes the marker first).
 - **Feature disabled, `remove`, `restore`, or `fastpath_off=0`:** if netparam had set it, it writes `0` back, but
   not while the captive portal is enabled (`omnicapgw.main.enabled=1`) or the outbound VPN is active (its
   `VPNCLI_FWD` rules are in place). When the outbound VPN stops, it keeps the bypass if netparam set it

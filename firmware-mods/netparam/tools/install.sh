@@ -26,6 +26,7 @@ if [ "${1:-}" = "--remove" ]; then
 	"$RSH" "set -e
 sh /system/etc/firewall.netparam.sh remove 2>/dev/null || true
 uci -q delete firewall.netparam || true; uci commit firewall
+grep -vF '/system/etc/firewall.netparam.sh' /etc/crontabs/root > /tmp/cr.new; cat /tmp/cr.new > /etc/crontabs/root; rm -f /tmp/cr.new; /etc/init.d/cron restart
 for f in $PATCHED; do [ -f $BK/\$f ] && cp $BK/\$f $WWW/\$f; done
 rm -f $WWW/netparam.cgi $WWW/html/router/netparam.html $WWW/js/panel/router/netparam.js
 rm -f /system/etc/firewall.netparam.sh /system/etc/config/netparam
@@ -91,6 +92,8 @@ uci set firewall.netparam.path=/system/etc/firewall.netparam.sh
 uci set firewall.netparam.reload=1
 uci set firewall.netparam.family=any
 uci commit firewall
+grep -qF '/system/etc/firewall.netparam.sh check' /etc/crontabs/root || echo '* * * * * /system/etc/firewall.netparam.sh check' >> /etc/crontabs/root
+/etc/init.d/cron restart
 sh /system/etc/firewall.netparam.sh apply
 echo '--- old names left (expected 0):'; grep -rIl -i 'notion.ttl\|NotionTTL' $WWW /system/etc/config /system/etc/*.sh 2>/dev/null | wc -l
 echo '--- script:'; grep -n netparam.js $WWW/index.html

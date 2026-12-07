@@ -15,7 +15,7 @@ Preparado 2026-12-03 (diseño: Fable, leyendo el código). Estado de cada fila a
   `tunvpn.sh status` + `ping 10.77.88.1`, `ocgw.sh status`, `free`, OOM en `dmesg`.
 - **Criterios:** **G** VPN de gestión sigue (ping 10.77.88.1; el contador de "Initialization Sequence
   Completed" de `/tmp/tunvpn.log` no sube). **K** sin fuga (el cliente ve la IP de la VPN o nada, nunca la del
-  operador). **L** limpio al apagar (0 cadenas `VPNCLI_*`, sin regla 7510, tabla 751 vacía, sin tun1/wgcli,
+  operador). **L** limpio al apagar (0 cadenas `VPNCLI_*`, sin regla 1000, tabla 751 vacía, sin tun1/wgcli,
   sin exitif, sin proceso).
 
 ## Matriz
@@ -49,7 +49,7 @@ tipo); bloqueada en cada WAN (el código no nombra la WAN); los tres protocolos 
 
 ## Criterios por fila (resumen)
 
-- **A3:** mismas reglas tras `fw3 reload` y `ifup wan`, una sola regla 7510, `ocgw.sh status` blocked=no, G en ≤90 s.
+- **A3:** mismas reglas tras `fw3 reload` y `ifup wan`, una sola regla 1000, `ocgw.sh status` blocked=no, G en ≤90 s.
 - **A4/B5:** desde el primer minuto la LAN está cerrada (nunca abierta), G, portal arriba; B5 además reconecta solo.
 - **A6:** cliente sin login: `nslookup login.h3s-iot.com 192.168.1.1` responde; `curl http://example.com/` redirige al portal.
 - **B1/B2:** connected; K con IP de Surfshark; DNS de la VPN; descarga de 100 MB; memoria y OOM; G; el router sigue saliendo por la WAN. B2: al cambiar de tipo no queda NAT ni `VPNCLI_IN` huérfano, un solo túnel, sin fuga durante el cambio.
@@ -74,7 +74,7 @@ tipo); bloqueada en cada WAN (el código no nombra la WAN); los tres protocolos 
 - **C7 — leer (A3/M1):** si el fabricante pone fastpath a 0 en un cambio de WAN (ventana ≤60 s).
 - **C8 — medir (B3):** HTB sobre tun1/wgcli; hasta 10 s sin límite tras conectar.
 - **C9 — medir (B1/B2/M1):** memoria (~28 MB libres + otro OpenVPN o wireguard-go, ~5 MB).
-- **C10 — sin choque:** nombres (tun0 / tun1 / wgcli / ppp / gre), tabla 751 y prioridad 7510.
+- **C10 — sin choque:** nombres (tun0 / tun1 / wgcli / ppp / gre), tabla 751 y prioridad 1000.
 - **C11 — límite:** `br0`/`lan2` queda fuera de la regla y del corte.
 
 ## Orden y lo que hace falta

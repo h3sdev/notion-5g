@@ -244,7 +244,7 @@ and nothing else in that file. `--remove` runs `vpncli.sh stop` first.
 
 ## 5. Routing and firewall (owner A, all inside `apply`)
 
-`DEV` = `tun1` (OpenVPN) or `wgcli` (WireGuard). `TABLE=751`. Rule priority `7510`. No fwmark.
+`DEV` = `tun1` (OpenVPN) or `wgcli` (WireGuard). `TABLE=751`. Rule priority `1000`, ahead of mwan3 ("Banda ancha dual", 1001+), whose fwmark rules would otherwise route LAN traffic to a WAN and past the tunnel. No fwmark.
 
 | State | When | What is in place |
 |---|---|---|
@@ -255,7 +255,7 @@ and nothing else in that file. `--remove` runs `vpncli.sh stop` first.
 ### 5.1 Policy routing
 
 ```
-ip rule add iif br-lan lookup 751 priority 7510        (exactly one; re-added if the vendor flushed it)
+ip rule add iif br-lan lookup 751 priority 1000        (exactly one; re-added if the vendor flushed it)
 ip route replace unreachable default metric 65535 table 751
 ip route replace default dev $DEV table 751            (state vpn only; the kernel drops it when DEV goes away)
 ```
@@ -492,7 +492,7 @@ OEM package (C): `make-oem-package.sh` installs `vpncli/device/vpncli.sh` as `us
 new files, the fixed strings of section 1 (menu, script, i18n with `mVpnOut ` / `lt_VPNC_` cleanup, cron line,
 include `vpncli` after `ocgw`), idempotent like the existing steps. `REQUIREMENTS.md` / `IMPLEMENTATION.md` /
 `verify-firmware.sh`: factory state (disabled, no profile, no credentials, `/data/vpncli` empty, no `VPNCLI_*`
-chain, no rule 7510), web rules (401/403, es/en/cn, below "Portal cautivo"), behavior (fail closed, survives
+chain, no rule 1000), web rules (401/403, es/en/cn, below "Portal cautivo"), behavior (fail closed, survives
 fw3 reload and 4G/5G change, disable removes everything, router's own traffic not tunneled), factory reset
 restores `/system/etc/config/vpncli` and deletes `/data/vpncli/`, and the manufacturer request:
 none for WireGuard: the package ships `bin/wireguard-go` + `bin/wg` (optional `kmod-wireguard` is used when
@@ -521,7 +521,7 @@ implementation.
 
 ```
 ip link add vpnc_t type wireguard && ip link del vpnc_t; which wg; ls /lib/modules/$(uname -r) | grep -i -e wireguard -e tun
-ip rule; ip route show table all | grep -v -e '^local' -e '^broadcast' | head -40     (table 751 / priority 7510 free? vendor rules ahead of 7510?)
+ip rule; ip route show table all | grep -v -e '^local' -e '^broadcast' | head -40     (table 751 / priority 1000 free? vendor rules ahead of 1000?)
 ip route add unreachable default metric 65535 table 751; ip route del ... table 751   (busybox ip accepts the type?)  -- changes state for an instant: only with permission
 iptables -S FORWARD | head -20; iptables -S forwarding_rule; iptables -t nat -S PREROUTING | head; iptables -S INPUT | head
 lsmod | grep -e xt_TCPMSS -e xt_nat -e xt_MASQUERADE -e udp_tunnel; grep -e name -e driver /proc/crypto | grep -i -B1 -e aes -e chacha

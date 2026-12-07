@@ -39,11 +39,11 @@ v=$("$RSH" 'echo "enabled=$(uci -q get vpncli.main.enabled)"; echo "active=$(uci
 for k in username password; do [ -n "$(uci -q get vpncli.main.$k)" ] && echo "SET $k"; done
 ls -A /data/vpncli 2>/dev/null | sed "s/^/DATA /"
 echo "chains=$( (iptables -S; iptables -t nat -S; iptables -t mangle -S; ip6tables -S) 2>/dev/null | grep -c VPNCLI_)"
-echo "rules=$(ip rule 2>/dev/null | grep -c "^7510:")"
+echo "rules=$(ip rule 2>/dev/null | grep -c "^1000:")"
 [ -e /var/run/vpncli.exitif ] && echo EXITIF')
 echo "$v" | grep -qx 'enabled=0' && echo "$v" | grep -qx 'active=' && ok "F7 outbound VPN disabled, no active profile" || ko "F7 outbound VPN not in factory state: $(echo "$v" | grep -e ^enabled -e ^active | tr '\n' ' ')"
 echo "$v" | grep -q -e '^SET ' -e '^DATA ' && ko "F7 outbound VPN credentials or profiles present: $(echo "$v" | grep -e '^SET ' -e '^DATA ' | tr '\n' ' ')" || ok "F7 no outbound VPN credentials, /data/vpncli empty"
-echo "$v" | grep -qx 'chains=0' && echo "$v" | grep -qx 'rules=0' && ! echo "$v" | grep -q EXITIF && ok "F7 no outbound VPN chain, rule 7510 or exit interface (open network)" || ko "F7 outbound VPN rules present: $(echo "$v" | grep -e ^chains -e ^rules -e EXITIF | tr '\n' ' ')"
+echo "$v" | grep -qx 'chains=0' && echo "$v" | grep -qx 'rules=0' && ! echo "$v" | grep -q EXITIF && ok "F7 no outbound VPN chain, rule 1000 or exit interface (open network)" || ko "F7 outbound VPN rules present: $(echo "$v" | grep -e ^chains -e ^rules -e EXITIF | tr '\n' ' ')"
 
 echo "== WireGuard for the outbound VPN (F8: wg + wireguard-go of the package)"
 w=$("$RSH" '/usr/sbin/wg --version; /usr/sbin/wireguard-go --version | head -1' | tr '\n' ' ')
@@ -63,9 +63,9 @@ case "$(echo "$f" | sed -n 1p)" in *1|none) ok "F6 vendor fastpath bypassed or a
 [ "$(echo "$f" | sed -n 4p)" = /usr/sbin/vpncli.sh ] && [ "$(echo "$f" | sed -n 5p)" = 1 ] && ok "F6 firewall include vpncli (reload=1)" || ko "F6 firewall include 'vpncli' missing in /etc/config/firewall"
 
 echo "== menu and services"
-m=$("$RSH" 'grep -c -e "mMgmtVPN" -e "mCaptivePortal" -e "mVpnOut" /system/etc/www/xml/ui_mifi.xml; grep -c -e "/usr/sbin/tunvpn.sh check" -e "/usr/sbin/ocgw.sh check" -e "/usr/sbin/vpncli.sh check" /etc/crontabs/root; /usr/sbin/openvpn --version | head -1')
+m=$("$RSH" 'grep -c -e "mMgmtVPN" -e "mCaptivePortal" -e "mVpnOut" /system/etc/www/xml/ui_mifi.xml; grep -c -e "/usr/sbin/tunvpn.sh check" -e "/usr/sbin/ocgw.sh check" -e "/usr/sbin/vpncli.sh check" -e "/system/etc/firewall.netparam.sh check" /etc/crontabs/root; /usr/sbin/openvpn --version | head -1')
 [ "$(echo "$m" | sed -n 1p)" = 3 ] && ok "U1 three menu entries" || ko "U1 menu entries"
-[ "$(echo "$m" | sed -n 2p)" = 3 ] && ok "boot/watchdog cron lines" || ko "cron lines"
+[ "$(echo "$m" | sed -n 2p)" = 4 ] && ok "boot/watchdog cron lines" || ko "cron lines"
 echo "$m" | grep -q 'OpenVPN 2.6' && ok "openvpn runs on the device" || ko "openvpn does not run"
 
 [ $fails = 0 ] && echo "ALL OK" || echo "$fails CHECK(S) FAILED"

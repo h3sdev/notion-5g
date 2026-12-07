@@ -18,7 +18,10 @@
 # 4G<->5G re-attach does an ifup of wan0 -> hotplug -> fw3 reload, which flushes manually added rules.
 # /www/netparam.cgi also runs it after saving from the web UI.
 #
-# Usage: firewall.netparam.sh [apply|remove|status]
+# cron runs "check" every minute: the vendor daemon /usr/bin/router writes bypass_fastpath once at boot, after
+# fw3 ran this script, and so undoes fastpath_off until the next firewall reload.
+#
+# Usage: firewall.netparam.sh [apply|remove|status|check]
 
 TAG=netparam
 
@@ -87,6 +90,12 @@ remove)
 	flush
 	fastpath on
 	logger -t $TAG "rules removed"
+	;;
+check)
+	# put back only what netparam set (its marker exists): a change made through the web UI removes the marker
+	if [ -f "$MARK" ] && [ -w "$FP" ] && grep -q '0$' "$FP"; then
+		echo 1 2>/dev/null > "$FP" && logger -t $TAG "fast path bypass reset by another process, set again"
+	fi
 	;;
 status)
 	echo "enabled=$ENABLED value=$TTL ipv6=$IPV6 iface=$IFACE inbound=$INBOUND fastpath_off=$FPOFF"

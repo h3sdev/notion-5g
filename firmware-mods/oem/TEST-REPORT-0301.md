@@ -29,6 +29,17 @@ Por SSH **solo se verificó**: integridad de archivos, permisos, reglas de iptab
 | 16 | Banda ancha dual: modo "Red móvil (preferido) + Ethernet" | GUI, sin reiniciar | ✅ ruta por la SIM (métrica 10) y cable de respaldo (20); teléfono sale con 191.156.61.142 (Claro) |
 | 17 | Respaldo: perder la SIM (Internet > Red móvil > Conexión a Internet = "Desactivado") | GUI + ADB | ✅ la ruta pasa al cable en el acto (09:34:09); el teléfono sale con 186.81.58.238 (Telmex), ping sin pérdida; una sola petición que estaba en curso falló |
 | 18 | Respaldo: volver la SIM ("Celular") | GUI + ADB | ✅ ~3 s después de aplicar la ruta vuelve a la SIM (nueva IP del operador); el teléfono sale con 191.156.57.84 (Claro); mwan3 se reinicia y por ~3 s muestra ambas salidas `unknown` |
+| 19 | TTL con el respaldo | SSH (verificación) | ✅ las 3 reglas son `-o/-i ccinet+`: el tráfico por cable no se toca; netparam las reaplica en cada cambio |
+| 20 | Portal cautivo con el respaldo | GUI + ADB | ✅ el teléfono pasa el portal ("Bienvenido de nuevo, Prueba" → Continuar) y sigue autorizado al pasar SIM → cable (186.81.58.238) → SIM (191.156.55.129) |
+| 21 | VPN de salida + kill switch con modo dual activo (firmware 0301) | GUI + ADB | ❌ **defecto**: el teléfono queda sin internet. Las reglas de mwan3 (prioridad 1001-3002) van antes que la de vpncli (7510) y mandan el tráfico de la LAN a la SIM; el kill switch lo rechaza (1514 paquetes), así que **no hay fuga**, pero la VPN no sirve con "Banda ancha dual". Con modo NINGUNO funciona (prueba 11) |
+| 22 | VPN de salida con la corrección (regla en prioridad 1000) | GUI + ADB | ✅ el teléfono sale por Surfshark (79.127.132.96, EE. UU.); al pasar SIM → cable → SIM la sesión OpenVPN (UDP) cambia de camino sola, sin reconectar; 0 flujos fuera del túnel; 73 paquetes rechazados por el kill switch durante la transición |
+| 23 | VPN de gestión (tunvpn) aprovisionada solo por GUI | GUI + SSH | ✅ `test_provision_ui` (parte VPN): 5/5 OK; `tun0` 10.77.88.2; SSH desde el servidor por 10.77.88.2 |
+| 24 | tunvpn con el respaldo | GUI + SSH | ✅ SIM → cable: SSH vuelve en ~65 s (la reconecta `tunvpn.sh check` del minuto); cable → SIM: sin corte |
+| 25 | Reinicios inesperados | `/data/eeh_journal.txt` | ✅ 3 arranques desde el flasheo (03:53, 04:13, 04:37), todos de la actualización y la prueba de reinicio; luego 5 h 19 min continuos con todos los cambios de WAN/SIM |
+| 26 | Reinicio por GUI con el portal activo | GUI | ✅ omnicap-gw arranca solo por `ocgw.sh check` y deja el bypass en 1 (el portal no sufre el defecto #7); el teléfono debe volver a pasar el portal |
+| 27 | Corrección del defecto #7: `firewall.netparam.sh check` cada minuto (cron) | GUI (reinicio) | ✅ con el portal activo: netparam aplica a las 10:55:57, el demonio lo pone en 0 y `check` lo devuelve a 1 a las 10:57:00 (log "fast path bypass reset by another process, set again") |
+| 28 | Corrección #27 aislada (portal y VPN apagados) | GUI (reinicio) | ✅ el demonio deja el bypass en 0 y `check` lo devuelve a 1 a las 11:16:00, ~2,5 min tras el arranque |
+| 29 | Restablecer de fábrica por GUI (Gestión del enrutador > Restaurar) | GUI + SSH (verificación) | ✅ netparam activo, 64, `fastpath_off=0`, bypass 0, sin marca, 6 reglas; archivos = 0301 (md5); cron del fabricante; portal, VPN de salida y tunvpn apagados; `verify-device` ALL OK; Banda ancha dual = NINGUNO |
 
 Tiempos medidos con un registro cada 2 s en el router más `logread` (margen ±2 s).
 
@@ -36,14 +47,15 @@ Tiempos medidos con un registro cada 2 s en el router más `logread` (margen ±2
 por la caída del enlace del puerto, no por pings, por eso es tan rápida al desconectar el cable. Si el ISP falla con el cable
 conectado, mwan3 depende de su tracking (no probado).
 
+## Novedades
+
+1. **VPN de salida y "Banda ancha dual" (nuevo, #21):** con mwan3 activo la VPN no pasa tráfico (no hay fuga gracias al kill switch). Corregido en `vpncli.sh`: `PRIO=1000`, antes de las reglas de mwan3. Probado en el equipo (#22).
+2. **Arranque (#7):** corregido con el modo `check` de netparam y una línea de cron (#27).
+3. El portal y la VPN de salida no necesitan esa corrección: omnicap-gw escribe el bypass al arrancar y `vpncli.sh check` lo reescribe cada minuto.
+4. Tras un reinicio, el teléfono no volvió solo al Wi-Fi del router: Android había marcado la red como deshabilitada mientras estuvo sin internet (portal/kill switch). Se reconectó tocándola en Ajustes > Wi-Fi. Es comportamiento de Android, no del router.
+5. `/usr/sbin` es de solo lectura en el equipo: la corrección de vpncli se probó con un `mount --bind` temporal; llega al equipo con el paquete nuevo.
+
 ## Pendiente
 
-1. **Nuestras funciones con el respaldo:** portal, VPN de salida y kill switch sobre la WAN que esté activa; la VPN debe reconectar al cambiar de WAN; TTL solo en `ccinet`.
-2. **VPN de gestión (tunvpn)** aprovisionada por GUI; comprobar `tun0` y SSH por 10.77.88.2.
-3. **Reinicios inesperados**: contar en `/data/eeh_journal.txt`.
-4. **Restablecer de fábrica** por GUI; comprobar valores por defecto (`fastpath_off=0`, bypass 0, 6 reglas).
-5. **Corregir el defecto de arranque (#7):** modo `check` en `firewall.netparam.sh` que vuelve a poner el bypass en 1 si la
-   marca `/var/run/netparam.fastpath` existe y el valor fue reseteado, llamado cada minuto desde cron
-   (`* * * * * /system/etc/firewall.netparam.sh check`). Revisar si el portal y la VPN de salida sufren lo mismo tras reiniciar.
-   Actualizar docs y pruebas, revisión de Fable, nuevo zip, y preguntar al fabricante qué ajuste lee `/usr/bin/router` para su "fastpath".
-6. Dejar el router usable: portal apagado, VPN apagada, modo WAN a gusto de Diego.
+1. Paquete nuevo con las dos correcciones (sobre 0301), revisión de Fable, mensaje al fabricante (y preguntar qué ajuste lee `/usr/bin/router` para su "fastpath").
+2. Dejar el router a gusto de Diego (tras el reset: portal, VPN y tunvpn apagados, modo WAN NINGUNO).

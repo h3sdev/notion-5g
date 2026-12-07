@@ -2,6 +2,20 @@
 
 **Product:** Notion 5G CPE (H3S P52HL, ASR1901) · **Requested by:** H3S (Colombia)
 
+## Update over package 2026-12-07-0301 (two fixes found testing your new firmware)
+
+We tested your firmware built from `h3s-firmware-oem-2026-12-07-0301.zip` end to end (web UI, a phone on Wi-Fi,
+cable and SIM). Everything works except two cases, fixed in this package. **It replaces the 0301 package
+completely**; only the files below differ from it.
+
+| Fix | Files |
+|---|---|
+| **Outbound VPN with "Banda ancha dual" (WAN + mobile backup).** With dual WAN enabled, LAN clients had no internet while the outbound VPN was on: the dual-WAN routing rules (priority 1001 and up) ran before the VPN rule (7510) and sent the traffic to the WAN, where the VPN's kill switch blocked it (nothing leaked). The VPN rule now has priority **1000**, ahead of them. Tested: the VPN keeps working while the unit switches between SIM and cable. | `/usr/sbin/vpncli.sh` (one line: `PRIO=1000`) |
+| **Network parameter option "Aplicar a todas las conexiones" after a reboot.** At boot, `/usr/bin/router` writes `bypass_fastpath` once, after the firewall applied the option, and turns it off until the next firewall reload. A crontab line now checks every minute and sets it again (only if the option set it). Tested: back on about 1-2 minutes after boot. | `/system/etc/firewall.netparam.sh` (new `check` mode); `/system/etc/crontabs/root` (+ `* * * * * /system/etc/firewall.netparam.sh check`, 1 line added, none removed) |
+
+Every other file is unchanged (same bytes as 0301). Question: which setting does `/usr/bin/router` read when it
+writes `bypass_fastpath` at boot? If it can be left alone, the crontab line only acts when the value was changed.
+
 ## Update over package 2026-12-07-0035 (network parameter: new option)
 
 This package **replaces `h3s-firmware-oem-2026-12-07-0035.zip` completely**. If you have not built that one
@@ -139,7 +153,7 @@ files/system/etc/config/vpncli                           new       0644   outbou
 files/system/etc/config/netparam                         new       0644   network parameter (+ fastpath_off '0')
 files/system/etc/config/firewall                         replaces  0644   network parameter (as before) + captive portal and outbound VPN includes
 files/system/etc/firewall.netparam.sh                    new       0755   network parameter (+ fast path option)
-files/system/etc/crontabs/root                           replaces  0644   + 3 lines
+files/system/etc/crontabs/root                           replaces  0644   + 4 lines
 files/system/etc/www/omnicapgw.cgi                       new       0755
 files/system/etc/www/tunvpn.cgi                          new       0755
 files/system/etc/www/vpncli.cgi                          new       0755
@@ -197,10 +211,12 @@ The additions are:
   portal's rules are back (it does nothing in the factory state); and, after it, `vpncli` (same options, path
   `/usr/sbin/vpncli.sh`): while the outbound VPN is enabled, it puts its routing and firewall rules back after
   each firewall reload (it does nothing in the factory state);
-- `crontabs/root`: 3 lines: `* * * * * /usr/sbin/tunvpn.sh check`, `* * * * * /usr/sbin/ocgw.sh check` and
+- `crontabs/root`: 4 lines: `* * * * * /usr/sbin/tunvpn.sh check`, `* * * * * /usr/sbin/ocgw.sh check` and
   `* * * * * /usr/sbin/vpncli.sh check`. These start the services at boot (within one minute) and restart them
   if they stop. They do nothing while
-  the feature is disabled in the web UI, which is the factory state.
+  the feature is disabled in the web UI, which is the factory state. The fourth,
+  `* * * * * /system/etc/firewall.netparam.sh check`, puts the network parameter's fast path option back if
+  something else turned it off (it does nothing while the option is off, which is the factory state).
 
 ## Step 3 — do not change anything else
 

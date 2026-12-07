@@ -32,7 +32,7 @@ STATE_RE='Initialization Sequence Completed|process restarting|Restart pause|Con
 export WG_ENDPOINT_RESOLUTION_RETRIES=2
 FP=/sys/kernel/fastpath/fp_forward/bypass_fastpath
 TABLE=751
-PRIO=7510
+PRIO=1000                       # before mwan3 (1001+): with dual WAN its rules would send LAN traffic past the tunnel
 SINK=192.0.2.53                 # unroutable DNS target while fail closed: queries must not leak through dnsmasq
 OVPN=/usr/sbin/openvpn; [ -x "$OVPN" ] || OVPN=/data/tunvpn/openvpn
 TAG=vpncli

@@ -2,7 +2,7 @@
 # apply-to-rootfs.sh - adds the "network parameter" feature to a firmware root filesystem tree, before the
 # tree is packed into the image. Use it when your own index.html, Messages_*.properties or config/firewall
 # differ from the ones in files/ (otherwise just copy files/). It merges the changes into YOUR versions of
-# those files and adds the 5 new files. Idempotent.
+# those files, adds the 5 new files and 1 crontab line. Idempotent.
 #
 #   ./apply-to-rootfs.sh <rootfs>
 #
@@ -51,5 +51,15 @@ if ! grep -q "^config include 'netparam'" "$E/config/firewall"; then
 	printf "\nconfig include 'netparam'\n\toption type 'script'\n\toption path '/system/etc/firewall.netparam.sh'\n\toption reload '1'\n\toption family 'any'\n" >> "$E/config/firewall"
 fi
 echo "   /system/etc/config/firewall: $(grep -c "^config include 'netparam'" "$E/config/firewall") include section"
+
+echo "4) crontabs/root: 1 line (keeps the fast path option after boot)"
+C=$E/crontabs/root
+mkdir -p "$E/crontabs"; touch "$C"
+if ! grep -qF '/system/etc/firewall.netparam.sh check' "$C"; then
+	[ -z "$(tail -c1 "$C")" ] || printf '\n' >> "$C"
+	echo '* * * * * /system/etc/firewall.netparam.sh check' >> "$C"
+fi
+chmod 0644 "$C"
+echo "   /system/etc/crontabs/root: $(grep -cF '/system/etc/firewall.netparam.sh check' "$C") netparam line"
 
 echo "done. Do NOT modify xml/ui_mifi.xml or the Diagnostics files (see REQUIREMENTS.md)."
