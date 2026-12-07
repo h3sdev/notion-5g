@@ -24,7 +24,7 @@ Network parameter (TTL): already delivered in netparam-oem-2026-11-24; R0–R12 
   `xt_mark`, `xt_mac`, `xt_multiport`, `ip_set_hash_ipmac` are loaded or loadable.
 - F7. Outbound VPN: `uci show vpncli` shows the file of this package (`enabled '0'`, `allow_down '0'`, `active`
   empty, no `username`/`password`); `/data/vpncli/` is absent or empty (no profile); no `VPNCLI_*` chain in
-  `iptables`/`ip6tables` (filter, nat, mangle), no `ip rule` with priority 1000 and no `/var/run/vpncli.exitif`.
+  `iptables`/`ip6tables` (filter, nat, mangle), no `ip rule` with priority 900 and no `/var/run/vpncli.exitif`.
   `/etc/config/firewall` has the include `vpncli` (path `/usr/sbin/vpncli.sh`, reload 1) after `ocgw`.
 - F8. WireGuard for the outbound VPN: `/usr/sbin/wg` and `/usr/sbin/wireguard-go` of this package run
   (`wg --version`, `wireguard-go --version`). A kernel `wireguard` module is optional; when present it is used.

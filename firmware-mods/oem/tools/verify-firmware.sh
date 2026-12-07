@@ -39,11 +39,11 @@ v=$("$RSH" 'echo "enabled=$(uci -q get vpncli.main.enabled)"; echo "active=$(uci
 for k in username password; do [ -n "$(uci -q get vpncli.main.$k)" ] && echo "SET $k"; done
 ls -A /data/vpncli 2>/dev/null | sed "s/^/DATA /"
 echo "chains=$( (iptables -S; iptables -t nat -S; iptables -t mangle -S; ip6tables -S) 2>/dev/null | grep -c VPNCLI_)"
-echo "rules=$(ip rule 2>/dev/null | grep -c "^1000:")"
+echo "rules=$(ip rule 2>/dev/null | grep -c "^900:")"
 [ -e /var/run/vpncli.exitif ] && echo EXITIF')
 echo "$v" | grep -qx 'enabled=0' && echo "$v" | grep -qx 'active=' && ok "F7 outbound VPN disabled, no active profile" || ko "F7 outbound VPN not in factory state: $(echo "$v" | grep -e ^enabled -e ^active | tr '\n' ' ')"
 echo "$v" | grep -q -e '^SET ' -e '^DATA ' && ko "F7 outbound VPN credentials or profiles present: $(echo "$v" | grep -e '^SET ' -e '^DATA ' | tr '\n' ' ')" || ok "F7 no outbound VPN credentials, /data/vpncli empty"
-echo "$v" | grep -qx 'chains=0' && echo "$v" | grep -qx 'rules=0' && ! echo "$v" | grep -q EXITIF && ok "F7 no outbound VPN chain, rule 1000 or exit interface (open network)" || ko "F7 outbound VPN rules present: $(echo "$v" | grep -e ^chains -e ^rules -e EXITIF | tr '\n' ' ')"
+echo "$v" | grep -qx 'chains=0' && echo "$v" | grep -qx 'rules=0' && ! echo "$v" | grep -q EXITIF && ok "F7 no outbound VPN chain, rule 900 or exit interface (open network)" || ko "F7 outbound VPN rules present: $(echo "$v" | grep -e ^chains -e ^rules -e EXITIF | tr '\n' ' ')"
 
 echo "== WireGuard for the outbound VPN (F8: wg + wireguard-go of the package)"
 w=$("$RSH" '/usr/sbin/wg --version; /usr/sbin/wireguard-go --version | head -1' | tr '\n' ' ')

@@ -40,6 +40,7 @@ Por SSH **solo se verificó**: integridad de archivos, permisos, reglas de iptab
 | 27 | Corrección del defecto #7: `firewall.netparam.sh check` cada minuto (cron) | GUI (reinicio) | ✅ con el portal activo: netparam aplica a las 10:55:57, el demonio lo pone en 0 y `check` lo devuelve a 1 a las 10:57:00 (log "fast path bypass reset by another process, set again") |
 | 28 | Corrección #27 aislada (portal y VPN apagados) | GUI (reinicio) | ✅ el demonio deja el bypass en 0 y `check` lo devuelve a 1 a las 11:16:00, ~2,5 min tras el arranque |
 | 29 | Restablecer de fábrica por GUI (Gestión del enrutador > Restaurar) | GUI + SSH (verificación) | ✅ netparam activo, 64, `fastpath_off=0`, bypass 0, sin marca, 6 reglas; archivos = 0301 (md5); cron del fabricante; portal, VPN de salida y tunvpn apagados; `verify-device` ALL OK; Banda ancha dual = NINGUNO |
+| 30 | VPN de salida con prioridad **900** (tras la revisión de Fable), perfil cargado de nuevo por GUI tras el reset | GUI + ADB | ✅ teléfono por Surfshark (79.127.132.54) con SIM preferida, luego por cable, luego con modo NINGUNO; la regla 900 sobrevive al reinicio y al stop de mwan3 (la 1000 no lo haría); 0 rechazos; al apagar la VPN no queda ninguna regla ni cadena |
 
 Tiempos medidos con un registro cada 2 s en el router más `logread` (margen ±2 s).
 
@@ -49,7 +50,7 @@ conectado, mwan3 depende de su tracking (no probado).
 
 ## Novedades
 
-1. **VPN de salida y "Banda ancha dual" (nuevo, #21):** con mwan3 activo la VPN no pasa tráfico (no hay fuga gracias al kill switch). Corregido en `vpncli.sh`: `PRIO=1000`, antes de las reglas de mwan3. Probado en el equipo (#22).
+1. **VPN de salida y "Banda ancha dual" (nuevo, #21):** con mwan3 activo la VPN no pasa tráfico (no hay fuga gracias al kill switch). Corregido en `vpncli.sh`: la regla va antes de las de mwan3. Probado en el equipo con prioridad 1000 (#22); la revisión de Fable mostró que `/etc/init.d/mwan3` borra al detenerse toda regla 1000-3999 (verificado en el equipo), así que el paquete usa **900**.
 2. **Arranque (#7):** corregido con el modo `check` de netparam y una línea de cron (#27).
 3. El portal y la VPN de salida no necesitan esa corrección: omnicap-gw escribe el bypass al arrancar y `vpncli.sh check` lo reescribe cada minuto.
 4. Tras un reinicio, el teléfono no volvió solo al Wi-Fi del router: Android había marcado la red como deshabilitada mientras estuvo sin internet (portal/kill switch). Se reconectó tocándola en Ajustes > Wi-Fi. Es comportamiento de Android, no del router.
@@ -57,5 +58,5 @@ conectado, mwan3 depende de su tracking (no probado).
 
 ## Pendiente
 
-1. Paquete nuevo con las dos correcciones (sobre 0301), revisión de Fable, mensaje al fabricante (y preguntar qué ajuste lee `/usr/bin/router` para su "fastpath").
-2. Dejar el router a gusto de Diego (tras el reset: portal, VPN y tunvpn apagados, modo WAN NINGUNO).
+1. Paquete nuevo con las dos correcciones (sobre 0301) y mensaje al fabricante (preguntar qué ajuste lee `/usr/bin/router` para su "fastpath").
+2. Router: tras el reset y las pruebas quedó en estado de fábrica (portal, VPN de salida y tunvpn apagados, modo WAN NINGUNO, datos móviles "Celular"). El perfil Surfshark de prueba sigue cargado (apagado).
