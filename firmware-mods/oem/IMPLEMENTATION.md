@@ -25,7 +25,7 @@ without the fast path the CPU forwards all traffic and speed can drop.
 | **Changed:** outbound VPN | `/usr/sbin/vpncli.sh`: when it stops, it keeps the fast path bypassed if the network parameter option needs it (one condition added) |
 | **Changed:** network parameter | `/system/etc/firewall.netparam.sh`, `/system/etc/www/netparam.cgi`, `/system/etc/www/html/router/netparam.html`, `/system/etc/www/js/panel/router/netparam.js`, `/system/etc/config/netparam` (+ `option fastpath_off '0'`) |
 | **Lines added, none removed** | `/system/etc/www/properties/Messages_{es,en,cn}.properties` (+ `lt_NetParam_fastpath`, 1 line each) |
-| **Unchanged** (same bytes as 2026-12-07-0035) | every other file |
+| **Unchanged** (same bytes as 2026-12-07-0035) | every other file, except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only its embedded build stamp (commit) differs |
 
 No kernel or build change is needed: the option only writes to `/sys/kernel/fastpath`, which your firmware
 already has. If you prefer to fix this inside the fast path instead (apply the network parameter to the packets it
