@@ -66,6 +66,8 @@ t("POST inbound=1: incoming too", 200, "enabled=1&value=64&ipv6=1&inbound=1", ha
 rsh('echo "INPUT/FORWARD rules with inbound=1: $(iptables -t mangle -S | grep netparam | grep -c -E "^-A (INPUT|FORWARD)") v4, '
     '$(ip6tables -t mangle -S | grep netparam | grep -c -E "^-A (INPUT|FORWARD)") v6; '
     'modem ping shows $(ping -c1 8.8.8.8 | grep -o "ttl=[0-9]*")"')
+# The checks that the bypass goes back to 0 assume the captive portal is disabled and the outbound VPN is not
+# active (both also bypass the fast path).
 FP = "cat /sys/kernel/fastpath/fp_forward/bypass_fastpath"
 t("POST fastpath_off=2", 400, "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=2")
 t("POST fastpath_off=1: fast path bypassed", 200,

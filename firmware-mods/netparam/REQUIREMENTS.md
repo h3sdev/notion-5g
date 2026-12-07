@@ -188,8 +188,9 @@ outbound VPN already use, `/sys/kernel/fastpath/fp_forward/bypass_fastpath`:
   goes through netfilter and leaves with the value) and records it in `/var/run/netparam.fastpath`. It is
   re-applied on every firewall reload (R7) and at boot.
 - **Feature disabled, `remove`, `restore`, or `fastpath_off=0`:** if netparam had set it, it writes `0` back, but
-  not while the captive portal (`omnicapgw.main.enabled=1`) or the outbound VPN (`vpncli.main.enabled=1`) is
-  enabled. When the outbound VPN stops, it keeps the bypass if netparam needs it.
+  not while the captive portal is enabled (`omnicapgw.main.enabled=1`) or the outbound VPN is active (its
+  `VPNCLI_FWD` rules are in place). When the outbound VPN stops, it keeps the bypass if netparam set it
+  (`/var/run/netparam.fastpath` exists).
 - **Web UI:** a checkbox "Aplicar a todas las conexiones…" below "Aplicar también al tráfico de entrada",
   unchecked by default and greyed out while the feature is disabled. Its text says that speed may drop.
 - The per-interface switches `/sys/kernel/fastpath/fp_device/ccinet*/forward` are never touched.

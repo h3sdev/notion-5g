@@ -7,7 +7,7 @@ Network parameter (TTL): already delivered in netparam-oem-2026-11-24; R0–R12 
   unchecked by default. Checked and saved with the network parameter enabled,
   `/sys/kernel/fastpath/fp_forward/bypass_fastpath` reads `1`, also after a firewall reload and a reboot.
   Unchecking it, disabling the network parameter, "Como de fábrica" or "Valor recomendado" put it back to `0`,
-  unless the captive portal or the outbound VPN is enabled.
+  unless the captive portal is enabled or the outbound VPN is active.
 
 ## Factory state
 

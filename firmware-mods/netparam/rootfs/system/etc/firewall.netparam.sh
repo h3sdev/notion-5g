@@ -33,7 +33,7 @@ FPOFF="$(cfg fastpath_off)"; [ "$FPOFF" = 1 ] || FPOFF=0
 
 # Global fast path bypass, the same switch the captive portal and the outbound VPN use: 1 = every forwarded
 # packet goes through netfilter (and so gets the value). MARK records that netparam set it: netparam only clears
-# what it set, and never while the captive portal or the outbound VPN is enabled (they need it too).
+# what it set, and never while the captive portal is enabled or the outbound VPN is active (they need it too).
 # Firmware without the fast path has no such file: nothing to do.
 FP=/sys/kernel/fastpath/fp_forward/bypass_fastpath
 MARK=/var/run/netparam.fastpath
@@ -43,7 +43,8 @@ fastpath() { # off = bypass the fast path, on = give it back
 		echo 1 2>/dev/null > "$FP" && : > "$MARK"
 	elif [ -f "$MARK" ]; then
 		rm -f "$MARK"
-		[ "$(uci -q get omnicapgw.main.enabled)" = 1 ] || [ "$(uci -q get vpncli.main.enabled)" = 1 ] ||
+		# the outbound VPN owns it only while its forwarding rules are in place (vpn or blocked mode)
+		[ "$(uci -q get omnicapgw.main.enabled)" = 1 ] || iptables -C FORWARD -i br-lan -j VPNCLI_FWD 2>/dev/null ||
 			echo 0 2>/dev/null > "$FP"
 	fi
 	return 0
