@@ -8,7 +8,7 @@
 #   inbound  0|1        also rewrite incoming packets (INPUT + FORWARD), so a ping shows the configured value.
 #                       Cosmetic, for confirming the setting: the operator only ever sees outgoing packets.
 #   iface    ccinet+    egress interface(s) (iptables pattern)
-#   fastpath_off 0|1    while enabled, also turn off the hardware fast path (mfp.ko) on those interfaces.
+#   fastpath_off 0|1    while enabled, also bypass the hardware fast path (mfp.ko).
 #                       Packets the fast path forwards skip netfilter, so they leave WITHOUT the TTL set here
 #                       (measured: ~93% of forwarded packets); long-lived flows such as VPNs then get cut by
 #                       the operator. Off by default: without the fast path the CPU forwards everything and
@@ -31,21 +31,21 @@ IFACE="$(cfg iface)";     [ -n "$IFACE" ] || IFACE='ccinet+'
 INBOUND="$(cfg inbound)"; [ -n "$INBOUND" ] || INBOUND=1
 FPOFF="$(cfg fastpath_off)"; [ "$FPOFF" = 1 ] || FPOFF=0
 
-# Fast path switch of each egress interface: 1 = factory (on), 0 = off. "ccinet+" -> ccinet*.
-# Turning it back on (1) also covers the default ccinet*, in case iface was changed or is invalid.
-# Firmware without the fast path has no /sys/kernel/fastpath: nothing to do.
-fastpath() {
-	fp=/sys/kernel/fastpath/fp_device
-	case "$IFACE" in ''|*[!A-Za-z0-9_.+-]*) set -- "$1" ;; *) set -- "$1" "$IFACE" ;; esac
-	[ "$1" = 1 ] && set -- "$@" 'ccinet+'
-	val=$1; shift
-	for ifc in "$@"; do
-		for f in $fp/${ifc%+}*/forward; do
-			[ -w "$f" ] || continue
-			case "$ifc" in *+) ;; *) [ "$f" = "$fp/$ifc/forward" ] || continue ;; esac
-			echo "$val" 2>/dev/null > "$f"
-		done
-	done
+# Global fast path bypass, the same switch the captive portal and the outbound VPN use: 1 = every forwarded
+# packet goes through netfilter (and so gets the value). MARK records that netparam set it: netparam only clears
+# what it set, and never while the captive portal or the outbound VPN is enabled (they need it too).
+# Firmware without the fast path has no such file: nothing to do.
+FP=/sys/kernel/fastpath/fp_forward/bypass_fastpath
+MARK=/var/run/netparam.fastpath
+fastpath() { # off = bypass the fast path, on = give it back
+	[ -w "$FP" ] || return 0
+	if [ "$1" = off ]; then
+		echo 1 2>/dev/null > "$FP" && : > "$MARK"
+	elif [ -f "$MARK" ]; then
+		rm -f "$MARK"
+		[ "$(uci -q get omnicapgw.main.enabled)" = 1 ] || [ "$(uci -q get vpncli.main.enabled)" = 1 ] ||
+			echo 0 2>/dev/null > "$FP"
+	fi
 	return 0
 }
 
@@ -84,14 +84,12 @@ fi
 case "${1:-apply}" in
 remove)
 	flush
-	fastpath 1
+	fastpath on
 	logger -t $TAG "rules removed"
 	;;
 status)
 	echo "enabled=$ENABLED value=$TTL ipv6=$IPV6 iface=$IFACE inbound=$INBOUND fastpath_off=$FPOFF"
-	for f in /sys/kernel/fastpath/fp_device/${IFACE%+}*/forward; do
-		[ -r "$f" ] && echo "fastpath ${f#/sys/kernel/fastpath/fp_device/} $(cat "$f")"
-	done
+	[ -r "$FP" ] && echo "$(cat "$FP") (set by netparam: $([ -f "$MARK" ] && echo yes || echo no))"
 	for bin in iptables ip6tables; do
 		for chain in POSTROUTING INPUT FORWARD; do
 			$bin -t mangle -L $chain -v -n -x 2>/dev/null | grep "$TAG" | sed "s/^/$chain /"
@@ -101,12 +99,12 @@ status)
 *)
 	flush
 	if [ "$ENABLED" != 1 ]; then
-		fastpath 1
+		fastpath on
 		logger -t $TAG "disabled (netparam.main.enabled=$ENABLED)"
 		exit 0
 	fi
 	if ! valid; then
-		fastpath 1
+		fastpath on
 		logger -t $TAG "invalid config (value=$TTL iface=$IFACE), not applied"
 		exit 1
 	fi
@@ -121,8 +119,8 @@ status)
 			[ "$IPV6" = 1 ] && ip6tables -t mangle -I $chain -i "$IFACE" -m comment --comment $TAG -j HL --hl-set "$TTL"
 		done
 	fi
-	# 0 only when asked for; otherwise put the factory fast path back (it may have been turned off before).
-	if [ "$FPOFF" = 1 ]; then fastpath 0; else fastpath 1; fi
+	# Bypass only when asked for; otherwise give back what netparam took (see fastpath()).
+	if [ "$FPOFF" = 1 ]; then fastpath off; else fastpath on; fi
 	logger -t $TAG "value=$TTL applied on $IFACE (ipv6=$IPV6 inbound=$INBOUND fastpath_off=$FPOFF)"
 	;;
 esac

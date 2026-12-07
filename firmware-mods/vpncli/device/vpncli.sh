@@ -414,8 +414,9 @@ teardown() {
 	done
 	[ "$1" = keepin ] || { iptables -F VPNCLI_IN 2>/dev/null; iptables -X VPNCLI_IN 2>/dev/null; }
 	for c in VPNCLI_FWD VPNCLI_DNS6; do ip6tables -F $c 2>/dev/null; ip6tables -X $c 2>/dev/null; done
-	# fastpath back on, unless the captive portal needs it off
-	[ $was = 1 ] && [ -f $FP ] && [ "$(uci -q get omnicapgw.main.enabled)" != 1 ] && echo 0 > $FP
+	# fastpath back on, unless the captive portal or the network parameter ("all connections") needs it off
+	[ $was = 1 ] && [ -f $FP ] && [ "$(uci -q get omnicapgw.main.enabled)" != 1 ] &&
+		! { [ "$(uci -q get netparam.main.enabled)" = 1 ] && [ "$(uci -q get netparam.main.fastpath_off)" = 1 ]; } && echo 0 > $FP
 	return 0
 }
 

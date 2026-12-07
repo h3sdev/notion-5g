@@ -10,18 +10,19 @@ yet, use this one instead: it contains everything from it.
 **What we found.** The network parameter works, but some long-lived connections, such as VPNs, drop every few
 minutes. The cause is the hardware fast path (`mfp.ko`): it forwards most packets without passing through
 netfilter, so the network parameter is not applied to them. On a 1.199.022 unit only about 7% of the packets
-leaving the mobile interface went through the network parameter rule. With the fast path turned off on the
-mobile interface, all traffic goes through the firewall and the drops stop. (While the captive portal or the
+leaving the mobile interface went through the network parameter rule. With the fast path bypassed, all
+traffic goes through the firewall and the drops stop (35 minutes without a drop, versus one every 7-11 minutes). (While the captive portal or the
 outbound VPN is running the fast path is already bypassed, so this happens only when neither is in use.)
 
 **What we changed.** "Parámetro de red" has a new checkbox, "Aplicar a todas las conexiones…". While the network
-parameter is enabled, it turns off the fast path on the mobile interfaces only
-(`/sys/kernel/fastpath/fp_device/ccinet*/forward` = `0`). **It is off by default**: units leave the factory with
-the fast path on, exactly as today, because without the fast path the CPU forwards all traffic and speed can
-drop.
+parameter is enabled, it bypasses the fast path with the same global switch the captive portal and the outbound
+VPN already use (`/sys/kernel/fastpath/fp_forward/bypass_fastpath` = `1`). It does not touch the `ccinet*`
+interfaces. **It is off by default**: units leave the factory with the fast path on, exactly as today, because
+without the fast path the CPU forwards all traffic and speed can drop.
 
 | Change | Files |
 |---|---|
+| **Changed:** outbound VPN | `/usr/sbin/vpncli.sh`: when it stops, it keeps the fast path bypassed if the network parameter option needs it (one condition added) |
 | **Changed:** network parameter | `/system/etc/firewall.netparam.sh`, `/system/etc/www/netparam.cgi`, `/system/etc/www/html/router/netparam.html`, `/system/etc/www/js/panel/router/netparam.js`, `/system/etc/config/netparam` (+ `option fastpath_off '0'`) |
 | **Lines added, none removed** | `/system/etc/www/properties/Messages_{es,en,cn}.properties` (+ `lt_NetParam_fastpath`, 1 line each) |
 | **Unchanged** (same bytes as 2026-12-07-0035) | every other file |
@@ -207,10 +208,9 @@ The additions are:
 - Do not put any server, user, password, certificate, URL or secret in the image.
 - The services write only to `/data/tunvpn/`, `/data/omnicap-gw/` and `/data/vpncli/` (created at run time) and
   to `/tmp` / `/var/run`.
-- The captive portal and the outbound VPN write `1` to `/sys/kernel/fastpath/fp_forward/bypass_fastpath` while
-  they run (iptables and policy routing must see forwarded traffic), and the network parameter writes `0`/`1` to
-  `/sys/kernel/fastpath/fp_device/ccinet*/forward` ("Aplicar a todas las conexiones"). Keep those files writable
-  by root.
+- The captive portal, the outbound VPN and the network parameter ("Aplicar a todas las conexiones") write `1` to
+  `/sys/kernel/fastpath/fp_forward/bypass_fastpath` while they need every forwarded packet to go through
+  netfilter. Keep that file writable by root.
 - Factory reset must restore `/system/etc/config/tunvpn`, `/system/etc/config/omnicapgw` and
   `/system/etc/config/vpncli` to the files of this package and delete `/data/tunvpn/`, `/data/omnicap-gw/` and
   `/data/vpncli/` (they hold the provisioned certificates, VPN profiles and keys).

@@ -135,7 +135,7 @@ language). `screenshot-netparam.png` shows it. Its contents, top to bottom:
 - field "Valor:" with the hint "(1-255, recomendado 64)";
 - checkbox "Aplicar también a IPv6";
 - checkbox "Aplicar también al tráfico de entrada (para verlo al hacer ping)";
-- checkbox "Aplicar a todas las conexiones: desactiva la aceleración por hardware en la red móvil (…)", unchecked (R13);
+- checkbox "Aplicar a todas las conexiones: desactiva la aceleración por hardware (…)", unchecked (R13);
 - line "Estado:" with the value and packet counters;
 - buttons "Como de fábrica", "Valor recomendado" and "Aplicar".
 
@@ -179,15 +179,18 @@ After a factory reset, R3 (defaults) and R5 (6 rules, value 64) hold again, and 
 ## R13 — All connections (hardware fast path)
 
 Packets that the hardware fast path (`mfp.ko`) forwards skip netfilter, so they leave the mobile interface
-without the value of R5 (measured on a unit: about 93% of forwarded packets). Long-lived connections such as
-VPNs are then cut by the operator every few minutes. The option `fastpath_off` covers this:
+without the value of R5 (measured on a unit: about 93% of forwarded packets), and long-lived connections such as
+VPNs can drop. The option `fastpath_off` covers this with the same global switch the captive portal and the
+outbound VPN already use, `/sys/kernel/fastpath/fp_forward/bypass_fastpath`:
 
-- **Default `0`:** the fast path stays as in the factory firmware (`/sys/kernel/fastpath/fp_device/ccinet*/forward`
-  = `Enabled`).
-- **`1`, with the feature enabled:** `firewall.netparam.sh` writes `0` to `forward` of every mobile interface
-  (`ccinet*`), so all forwarded traffic goes through netfilter and leaves with the value. It is re-applied on
-  every firewall reload (R7).
-- **Feature disabled, `remove`, `restore`, or `fastpath_off=0`:** it writes `1` back (fast path on).
+- **Default `0`:** netparam does not touch the fast path.
+- **`1`, with the feature enabled:** `firewall.netparam.sh` writes `1` to `bypass_fastpath` (every forwarded packet
+  goes through netfilter and leaves with the value) and records it in `/var/run/netparam.fastpath`. It is
+  re-applied on every firewall reload (R7) and at boot.
+- **Feature disabled, `remove`, `restore`, or `fastpath_off=0`:** if netparam had set it, it writes `0` back, but
+  not while the captive portal (`omnicapgw.main.enabled=1`) or the outbound VPN (`vpncli.main.enabled=1`) is
+  enabled. When the outbound VPN stops, it keeps the bypass if netparam needs it.
 - **Web UI:** a checkbox "Aplicar a todas las conexiones…" below "Aplicar también al tráfico de entrada",
   unchecked by default and greyed out while the feature is disabled. Its text says that speed may drop.
+- The per-interface switches `/sys/kernel/fastpath/fp_device/ccinet*/forward` are never touched.
 - Firmware without `/sys/kernel/fastpath` ignores the option.

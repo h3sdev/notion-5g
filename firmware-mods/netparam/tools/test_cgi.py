@@ -66,11 +66,11 @@ t("POST inbound=1: incoming too", 200, "enabled=1&value=64&ipv6=1&inbound=1", ha
 rsh('echo "INPUT/FORWARD rules with inbound=1: $(iptables -t mangle -S | grep netparam | grep -c -E "^-A (INPUT|FORWARD)") v4, '
     '$(ip6tables -t mangle -S | grep netparam | grep -c -E "^-A (INPUT|FORWARD)") v6; '
     'modem ping shows $(ping -c1 8.8.8.8 | grep -o "ttl=[0-9]*")"')
-FP = "cat /sys/kernel/fastpath/fp_device/ccinet0/forward"
+FP = "cat /sys/kernel/fastpath/fp_forward/bypass_fastpath"
 t("POST fastpath_off=2", 400, "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=2")
-t("POST fastpath_off=1: fast path off on the mobile interface", 200,
+t("POST fastpath_off=1: fast path bypassed", 200,
   "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=1", has=('"fastpath_off":1', '"fastpath_disabled":true'))
-rsh(f'echo "ccinet0 fast path: $({FP})"; fw3 -q reload; sleep 1; echo "after fw3 reload: $({FP})"')
+rsh(f'echo "fast path: $({FP})"; fw3 -q reload; sleep 1; echo "after fw3 reload: $({FP})"')
 t("GET after fw3 reload: fast path still off", 200, has=('"fastpath_off":1', '"fastpath_disabled":true'))
 t("POST enabled=0 keeps the choice but puts the fast path back", 200,
   "enabled=0&value=64&ipv6=1&inbound=1&fastpath_off=1", has=('"fastpath_off":1', '"fastpath_disabled":false'))
@@ -80,7 +80,7 @@ t("POST without fastpath_off (old page) keeps the stored choice", 200,
   "enabled=1&value=64&ipv6=1&inbound=1", has=('"fastpath_off":1', '"fastpath_disabled":true'))
 t("POST fastpath_off=0: fast path back on", 200,
   "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=0", has=('"fastpath_off":0', '"fastpath_disabled":false'))
-rsh(f'echo "ccinet0 fast path: $({FP})"')
+rsh(f'echo "fast path: $({FP})"')
 t("POST action=bogus", 400, "action=bogus")
 t("POST action=remove without X-Requested-With (CSRF)", 403, "action=remove", xrw=False)
 t("POST ttl=70 before remove/restore (fast path off)", 200, "enabled=1&value=70&ipv6=0&fastpath_off=1", ttl=70,

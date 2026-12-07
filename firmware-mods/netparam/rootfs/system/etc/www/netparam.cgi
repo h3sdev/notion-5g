@@ -48,11 +48,9 @@ status_json() {
 	case "$ifc" in ''|*[!A-Za-z0-9_.+-]*) ifc='ccinet+' ;; esac
 	inb="$(cfg inbound)"; [ -n "$inb" ] || inb=1
 	fpo="$(cfg fastpath_off)"; [ "$fpo" = 1 ] || fpo=0
-	# Fast path actually off on an egress interface right now (ccinet+ -> ccinet*)?
+	# Fast path bypassed right now (by netparam, the captive portal or the outbound VPN)?
 	fpa=false
-	for f in /sys/kernel/fastpath/fp_device/${ifc%+}*/forward; do
-		[ "$(cat "$f" 2>/dev/null)" = Disabled ] && fpa=true
-	done
+	case "$(cat /sys/kernel/fastpath/fp_forward/bypass_fastpath 2>/dev/null)" in *1) fpa=true ;; esac
 	p4="$(pkts iptables)"; p6="$(pkts ip6tables)"; pin="$(pkts iptables INPUT)"
 	a4=false; [ -n "$p4" ] && a4=true
 	a6=false; [ -n "$p6" ] && a6=true
