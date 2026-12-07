@@ -2,7 +2,7 @@
 # make-oem-package.sh - builds the single zip for the manufacturer with the four H3S features:
 #   network parameter (netparam), management VPN (tunlite + OpenVPN), captive portal (omnicap-gw) and
 #   outbound VPN (vpncli).
-#   -> dist/h3s-firmware-oem-<date>.zip  (replaces the earlier netparam-oem-*.zip: same netparam files)
+#   -> dist/h3s-firmware-oem-<YYYY-MM-DD-HHMM>.zip (Colombia time)  (replaces the earlier netparam-oem-*.zip: same netparam files)
 #
 # Zip contents (English, except the UI strings):
 #   IMPLEMENTATION.md  REQUIREMENTS.md  screenshots/  VERSION.txt
@@ -12,7 +12,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 FM="$(cd "$HERE/.." && pwd)"
-NAME="h3s-firmware-oem-$(date +%Y-%m-%d)"
+NAME="h3s-firmware-oem-$(TZ=America/Bogota date +%Y-%m-%d-%H%M)"
 OUT="$HERE/dist/$NAME"
 NEW="$HERE/dist/new"
 
