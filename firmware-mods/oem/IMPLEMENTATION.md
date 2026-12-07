@@ -49,16 +49,19 @@ only on the units of customers who ask for them.
 The firmware must ship **without any H3S data**: no VPN server, user, password or CA certificate, and no portal
 URL, RADIUS server, secret or certificate, and no outbound VPN profile or credentials. H3S enters all of that in
 the web UI when the unit is provisioned.
-The default configuration files in this package are already empty; do not fill them in.
+The default configuration files of the three features (`tunvpn`, `omnicapgw`, `vpncli`) are already empty; do not
+fill them in. `netparam` is as delivered before (enabled, TTL 64).
 
 Everything was tested on a unit with the firmware built 2026-08-17 (kernel built 2026-08-19): provisioning from
-an empty configuration using only the web UI, client logins, reboots, firewall reloads and 4G/5G changes.
-Screenshots of the two new pages (after provisioning) are in `screenshots/`.
+an empty configuration using only the web UI, client logins, reboots, firewall reloads and 4G/5G changes. The
+outbound VPN and the captive portal fix were also tested on a unit with your firmware 1.199.022_20261201.
+Screenshots of the network parameter, management VPN and captive portal pages (after provisioning) are in
+`screenshots/`.
 
 ## Step 1 — kernel: enable TUN (required)
 
-The management VPN needs the kernel TUN driver (`/dev/net/tun`), which the current kernel does not have.
-Please enable it:
+The management VPN needs the kernel TUN driver (`/dev/net/tun`), which the factory 2026-08-17
+kernel does not have. Please enable it (if your 1.199.022 kernel already has it enabled, keep it):
 
 ```
 CONFIG_TUN=m        (or =y)
@@ -66,7 +69,7 @@ CONFIG_TUN=m        (or =y)
 
 and include the module in the image (`kmod-tun` in OpenWrt). Nothing else in the kernel changes.
 
-The package also contains `tunlite.ko`, a small TUN driver H3S built for the **current** kernel only
+The package also contains `tunlite.ko`, a small TUN driver H3S built for the **factory** kernel only
 (`5.4.288+ #1 SMP PREEMPT Wed Aug 19 11:26:06 UTC 2026`). It is used only if the kernel has no TUN driver and
 the running kernel is exactly that build; on any other kernel it is never loaded. If you enable `CONFIG_TUN`,
 you may leave `tunlite.ko` out.
@@ -137,8 +140,9 @@ cp -a files/. <openwrt>/files/
 
 Or copy it into your root filesystem staging directory before the image is packed.
 
-The files marked "replaces" are the factory files of the 2026-08-17 firmware with additions. **If your current
-sources of any of them are different** from that firmware, do not replace them: run the two scripts in `merge/`
+The files marked "replaces" are the files of package 2026-11-26 (factory 2026-08-17 files plus additions) with
+more lines added. **If your current sources of any of them are different** from the 2026-11-26 package files,
+do not replace them: run the two scripts in `merge/`
 on your root filesystem tree instead. They add the new files and merge the same additions into your versions:
 
 ```
@@ -146,8 +150,9 @@ merge/netparam/apply-to-rootfs.sh   <rootfs>
 merge/vpn-portal/apply-to-rootfs.sh <rootfs>
 ```
 
-Both scripts are idempotent: on a tree that already has the network parameter (your current build), the
-`merge/netparam` script changes nothing, and running either script twice changes nothing.
+Run them in the order shown. Both scripts are idempotent: on your current tree they only add what is missing,
+and running them again changes nothing. (On its own, `merge/netparam` may move its strings to the end of the
+`Messages_*.properties` files; `merge/vpn-portal` run after it restores the package order.)
 
 The additions are:
 
@@ -158,10 +163,10 @@ The additions are:
   `<ThirdlevelMenu id='mCaptivePortal' implFunction='objCaptivePortal' type='submenuabsent'/>` and
   `<ThirdlevelMenu id='mVpnOut' implFunction='objVpnOut' type='submenuabsent'/>`;
 - `Messages_*.properties`: the lines from `merge/*/i18n` at the end;
-- `config/firewall`: 2 include sections at the end: `netparam` (network parameter, as before) and `ocgw`
+- `config/firewall`: 3 include sections at the end: `netparam` (network parameter, as before), `ocgw`
   (`option type 'script'`, `option path '/usr/sbin/ocgw.sh'`, `option reload '1'`, `option family 'any'`): while
   the captive portal is enabled, it keeps the LAN closed at boot and after each firewall reload until the
-  portal's rules are back (it does nothing in the factory state); after it, `vpncli` (same options, path
+  portal's rules are back (it does nothing in the factory state); and, after it, `vpncli` (same options, path
   `/usr/sbin/vpncli.sh`): while the outbound VPN is enabled, it puts its routing and firewall rules back after
   each firewall reload (it does nothing in the factory state);
 - `crontabs/root`: 3 lines: `* * * * * /usr/sbin/tunvpn.sh check`, `* * * * * /usr/sbin/ocgw.sh check` and

@@ -8,7 +8,7 @@
 #   ./apply-to-rootfs.sh <rootfs>
 #
 # <rootfs> is the directory that becomes "/" on the device. Nothing outside <rootfs> is touched.
-# Needs a POSIX shell, awk and GNU sed. Apply the network parameter feature (apply-netparam.sh) too.
+# Needs a POSIX shell, awk and GNU sed. Apply the network parameter feature (merge/netparam/apply-to-rootfs.sh, run it first) too.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 # new files: next to this script in the H3S repository (new/), or ../files in the OEM package

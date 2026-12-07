@@ -46,7 +46,7 @@ Network parameter (TTL): already delivered in netparam-oem-2026-11-24; R0–R12 
 
 ## Behavior
 
-- B1. Provisioned values survive reboot; both services are running within 2 minutes of power-on.
+- B1. Provisioned values survive reboot; all enabled services are running within 2 minutes of power-on.
 - B2. The VPN reconnects by itself after the mobile link drops or changes (4G/5G).
 - B3. A Wi-Fi/LAN client is redirected to the portal, logs in (credential sent over HTTPS), browses with the
   time and speed limits of its package, and is reported to RADIUS (start, interim, stop).
