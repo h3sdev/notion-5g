@@ -17,7 +17,7 @@ What changed since 2026-11-26:
 | **Lines added, none removed** | `/system/etc/config/firewall` (+ `config include 'vpncli'`, 6 lines), `/system/etc/crontabs/root` (+ `vpncli.sh check`, 1 line), `/system/etc/www/index.html` (+ 1 `<script>` line), `/system/etc/www/xml/ui_mifi.xml` (+ 1 menu entry), `/system/etc/www/properties/Messages_{es,en,cn}.properties` (+ strings) |
 | **Unchanged** (same bytes as 2026-11-26) | every other file, including the network parameter and the management VPN (`tunlite.ko`, `openvpn`, `tunvpn.*`) |
 
-The kernel needs TUN support (Step 1); if you already enabled it for 1.199.022, keep it. WireGuard needs nothing to build (Step 1b).
+Your 1.199.022 kernel (built 2026-12-01) already has TUN (`tun.ko`, checked on a unit): keep it (Step 1). WireGuard needs nothing to build (Step 1b).
 If you merge instead of replacing (`merge/` scripts), running them on your 1.199.022 sources only adds what is
 missing; nothing is duplicated.
 
@@ -61,7 +61,7 @@ Screenshots of the network parameter, management VPN and captive portal pages (a
 ## Step 1 — kernel: enable TUN (required)
 
 The management VPN needs the kernel TUN driver (`/dev/net/tun`), which the kernel of the
-factory 2026-08-17 firmware does not have. Please enable it (if your 1.199.022 kernel already has it enabled, keep it):
+factory 2026-08-17 firmware does not have. Please enable it (your 1.199.022 kernel already has it: keep it):
 
 ```
 CONFIG_TUN=m        (or =y)
