@@ -26,6 +26,9 @@ Por SSH **solo se verificó**: integridad de archivos, permisos, reglas de iptab
 | 13 | Respaldo: desconectar el cable WAN | físico + ADB | ✅ cambio a la SIM en **~3 s** (enlace caído 09:27:29 → mwan3 offline 09:27:30 → ruta por `ccinet0` 09:27:32); el teléfono sigue navegando con 191.156.56.88 (Claro), ping ~100 ms sin pérdida |
 | 14 | Respaldo: volver a conectar el cable | físico + ADB | ✅ regreso al cable en **~1-2 s** (enlace 09:26:27 → IP por DHCP y `wan` arriba 09:26:28); conexiones nuevas salen otra vez por Telmex; las que ya estaban abiertas siguen por la SIM hasta cerrarse (comportamiento normal de mwan3, no corta nada) |
 | 15 | TTL tras cada cambio de WAN | log | ✅ netparam vuelve a aplicar `value=64 on ccinet+` en cada evento de red |
+| 16 | Banda ancha dual: modo "Red móvil (preferido) + Ethernet" | GUI, sin reiniciar | ✅ ruta por la SIM (métrica 10) y cable de respaldo (20); teléfono sale con 191.156.61.142 (Claro) |
+| 17 | Respaldo: perder la SIM (Internet > Red móvil > Conexión a Internet = "Desactivado") | GUI + ADB | ✅ la ruta pasa al cable en el acto (09:34:09); el teléfono sale con 186.81.58.238 (Telmex), ping sin pérdida; una sola petición que estaba en curso falló |
+| 18 | Respaldo: volver la SIM ("Celular") | GUI + ADB | ✅ ~3 s después de aplicar la ruta vuelve a la SIM (nueva IP del operador); el teléfono sale con 191.156.57.84 (Claro); mwan3 se reinicia y por ~3 s muestra ambas salidas `unknown` |
 
 Tiempos medidos con un registro cada 2 s en el router más `logread` (margen ±2 s).
 
@@ -35,13 +38,12 @@ conectado, mwan3 depende de su tracking (no probado).
 
 ## Pendiente
 
-1. **Modo "Red móvil (preferido) + Ethernet"** por GUI y pérdida de la SIM → debe pasar al cable.
-2. **Nuestras funciones con el respaldo:** portal, VPN de salida y kill switch sobre la WAN que esté activa; la VPN debe reconectar al cambiar de WAN; TTL solo en `ccinet`.
-3. **VPN de gestión (tunvpn)** aprovisionada por GUI; comprobar `tun0` y SSH por 10.77.88.2.
-4. **Reinicios inesperados**: contar en `/data/eeh_journal.txt`.
-5. **Restablecer de fábrica** por GUI; comprobar valores por defecto (`fastpath_off=0`, bypass 0, 6 reglas).
-6. **Corregir el defecto de arranque (#7):** modo `check` en `firewall.netparam.sh` que vuelve a poner el bypass en 1 si la
+1. **Nuestras funciones con el respaldo:** portal, VPN de salida y kill switch sobre la WAN que esté activa; la VPN debe reconectar al cambiar de WAN; TTL solo en `ccinet`.
+2. **VPN de gestión (tunvpn)** aprovisionada por GUI; comprobar `tun0` y SSH por 10.77.88.2.
+3. **Reinicios inesperados**: contar en `/data/eeh_journal.txt`.
+4. **Restablecer de fábrica** por GUI; comprobar valores por defecto (`fastpath_off=0`, bypass 0, 6 reglas).
+5. **Corregir el defecto de arranque (#7):** modo `check` en `firewall.netparam.sh` que vuelve a poner el bypass en 1 si la
    marca `/var/run/netparam.fastpath` existe y el valor fue reseteado, llamado cada minuto desde cron
    (`* * * * * /system/etc/firewall.netparam.sh check`). Revisar si el portal y la VPN de salida sufren lo mismo tras reiniciar.
    Actualizar docs y pruebas, revisión de Fable, nuevo zip, y preguntar al fabricante qué ajuste lee `/usr/bin/router` para su "fastpath".
-7. Dejar el router usable: portal apagado, VPN apagada, modo WAN a gusto de Diego.
+6. Dejar el router usable: portal apagado, VPN apagada, modo WAN a gusto de Diego.
