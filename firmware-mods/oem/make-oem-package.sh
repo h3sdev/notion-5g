@@ -2,7 +2,7 @@
 # make-oem-package.sh - builds the single zip for the manufacturer with the four H3S features:
 #   network parameter (netparam), management VPN (tunlite + OpenVPN), captive portal (omnicap-gw) and
 #   outbound VPN (vpncli).
-#   -> dist/h3s-firmware-oem-<YYYY-MM-DD-HHMM>.zip (Colombia time)  (replaces the earlier netparam-oem-*.zip: same netparam files)
+#   -> dist/h3s-firmware-oem-<YYYY-MM-DD-HHMM>.zip (Colombia time)  (replaces the earlier netparam-oem-*.zip)
 #
 # Zip contents (English, except the UI strings):
 #   IMPLEMENTATION.md  REQUIREMENTS.md  screenshots/  VERSION.txt
@@ -77,7 +77,7 @@ mkdir -p "$OUT/screenshots"; cp "$HERE"/screenshots/*.png "$OUT/screenshots/"
   cat "$FM/netparam/factory/UNCHANGED.md5" | grep -v ui_mifi.xml ) > "$HERE/dist/MANIFEST.md5"
 
 rev=$(git -C "$HERE" log -1 --format='%h %cd' --date=short)
-printf 'H3S firmware features (network parameter, management VPN, captive portal, outbound VPN) - package %s\nSource: H3S repository, commit %s\nStart with IMPLEMENTATION.md. Adds management VPN + captive portal + outbound VPN; network parameter files unchanged from netparam-oem-2026-11-24.\nReplaces package h3s-firmware-oem-2026-11-26 (firmware 1.199.022_20261201): see "Update over package 2026-11-26" in IMPLEMENTATION.md.\n' \
+printf 'H3S firmware features (network parameter, management VPN, captive portal, outbound VPN) - package %s\nSource: H3S repository, commit %s\nStart with IMPLEMENTATION.md. Adds management VPN + captive portal + outbound VPN; network parameter gains the "all connections" option.\nReplaces package h3s-firmware-oem-2026-12-07-0035 (and 2026-11-26): see the update sections at the top of IMPLEMENTATION.md.\n' \
 	"$NAME" "$rev" > "$OUT/VERSION.txt"
 
 python3 - "$HERE/dist" "$NAME" <<'PY'

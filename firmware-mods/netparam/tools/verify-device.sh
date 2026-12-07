@@ -29,7 +29,7 @@ a=$(grep -n 'js/panel/router/sipalg.js' $W/index.html | cut -d: -f1); b=$(grep -
 [ -n "$a" ] && [ "$b" = $((a + 1)) ] && pass "R2 netparam.js line right after sipalg.js" || fail "R2 netparam.js line is not right after sipalg.js"
 for l in es en cn; do
 	n=$(grep -c '^lt_NetParam_' $W/properties/Messages_$l.properties)
-	[ "$n" = 15 ] && pass "R2 Messages_$l.properties: 15 lt_NetParam_* strings" || fail "R2 Messages_$l.properties: $n lt_NetParam_* strings (expected 15)"
+	[ "$n" = 16 ] && pass "R2 Messages_$l.properties: 16 lt_NetParam_* strings" || fail "R2 Messages_$l.properties: $n lt_NetParam_* strings (expected 16)"
 done
 check "R2 xml/ui_mifi.xml has no netparam menu entry" sh -c "! grep -qi netparam $W/xml/ui_mifi.xml"
 

@@ -2,8 +2,9 @@
 # netparam.cgi - reads/saves the "network parameter" setting for the web UI (see OEM-SPEC.md).
 #
 #   GET  /netparam.cgi                          -> JSON: config + active rules + packet counters
-#   POST /netparam.cgi  enabled=1&value=64&ipv6=1&inbound=1 -> validate, save to uci netparam, apply, JSON
-#   POST /netparam.cgi  action=restore          -> back to the factory defaults (enabled, 64, IPv6), apply
+#   POST /netparam.cgi  enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=0 -> validate, save to uci netparam, apply, JSON
+#                       (fastpath_off missing = keep the stored value)
+#   POST /netparam.cgi  action=restore          -> back to the factory defaults (enabled, 64, IPv6, fast path on), apply
 #   POST /netparam.cgi  action=remove           -> disable and delete the rules (traffic leaves unmodified)
 #
 # Security:
@@ -19,6 +20,7 @@ DEF_VALUE=64
 DEF_IPV6=1
 DEF_IFACE='ccinet+'
 DEF_INBOUND=1
+DEF_FPOFF=0
 
 out() { # status, json
 	printf 'Status: %s\r\nContent-Type: application/json\r\nCache-Control: no-store\r\n\r\n%s\n' "$1" "$2"
@@ -42,14 +44,21 @@ status_json() {
 	en="$(cfg enabled)"; [ -n "$en" ] || en=1
 	val="$(cfg value)";    [ -n "$val" ] || val=64
 	v6="$(cfg ipv6)";    [ -n "$v6" ] || v6=1
-	ifc="$(cfg iface)";  [ -n "$ifc" ] || ifc='ccinet+'
+	ifc="$(cfg iface)"
+	case "$ifc" in ''|*[!A-Za-z0-9_.+-]*) ifc='ccinet+' ;; esac
 	inb="$(cfg inbound)"; [ -n "$inb" ] || inb=1
+	fpo="$(cfg fastpath_off)"; [ "$fpo" = 1 ] || fpo=0
+	# Fast path actually off on an egress interface right now (ccinet+ -> ccinet*)?
+	fpa=false
+	for f in /sys/kernel/fastpath/fp_device/${ifc%+}*/forward; do
+		[ "$(cat "$f" 2>/dev/null)" = Disabled ] && fpa=true
+	done
 	p4="$(pkts iptables)"; p6="$(pkts ip6tables)"; pin="$(pkts iptables INPUT)"
 	a4=false; [ -n "$p4" ] && a4=true
 	a6=false; [ -n "$p6" ] && a6=true
 	ain=false; [ -n "$pin" ] && ain=true
-	printf '{"result":"ok","enabled":%s,"value":%s,"ipv6":%s,"inbound":%s,"iface":"%s","active_v4":%s,"active_v6":%s,"active_in":%s,"pkts_v4":%s,"pkts_v6":%s}' \
-		"$en" "$val" "$v6" "$inb" "$ifc" "$a4" "$a6" "$ain" "${p4:-0}" "${p6:-0}"
+	printf '{"result":"ok","enabled":%s,"value":%s,"ipv6":%s,"inbound":%s,"fastpath_off":%s,"iface":"%s","active_v4":%s,"active_v6":%s,"active_in":%s,"fastpath_disabled":%s,"pkts_v4":%s,"pkts_v6":%s}' \
+		"$en" "$val" "$v6" "$inb" "$fpo" "$ifc" "$a4" "$a6" "$ain" "$fpa" "${p4:-0}" "${p6:-0}"
 }
 
 param() { # name -> raw value from the urlencoded body (validated later, never evaluated)
@@ -79,18 +88,21 @@ POST)
 		uci set netparam.main.ipv6="$DEF_IPV6"
 		uci set netparam.main.iface="$DEF_IFACE"
 		uci set netparam.main.inbound="$DEF_INBOUND"
+		uci set netparam.main.fastpath_off="$DEF_FPOFF"
 		uci commit netparam
-		logger -t netparam "web: $action (enabled=$en value=$DEF_VALUE ipv6=$DEF_IPV6 inbound=$DEF_INBOUND) (from ${REMOTE_ADDR:-?})"
+		logger -t netparam "web: $action (enabled=$en value=$DEF_VALUE ipv6=$DEF_IPV6 inbound=$DEF_INBOUND fastpath_off=$DEF_FPOFF) (from ${REMOTE_ADDR:-?})"
 		sh "$APPLY" apply >/dev/null 2>&1 || out "500 Internal Server Error" '{"result":"fail","error":"apply"}'
 		out "200 OK" "$(status_json)"
 		;;
 	*) out "400 Bad Request" '{"result":"fail","error":"action"}' ;;
 	esac
 
-	en="$(param enabled)"; val="$(param value)"; v6="$(param ipv6)"; inb="$(param inbound)"
+	en="$(param enabled)"; val="$(param value)"; v6="$(param ipv6)"; inb="$(param inbound)"; fpo="$(param fastpath_off)"
 	case "$en" in 0|1) ;; *) out "400 Bad Request" '{"result":"fail","error":"enabled"}' ;; esac
 	case "$v6" in 0|1) ;; '') v6=1 ;; *) out "400 Bad Request" '{"result":"fail","error":"ipv6"}' ;; esac
 	case "$inb" in 0|1) ;; '') inb=1 ;; *) out "400 Bad Request" '{"result":"fail","error":"inbound"}' ;; esac
+	# Missing (a page cached from before this option): keep the stored choice.
+	case "$fpo" in 0|1) ;; '') fpo="$(cfg fastpath_off)"; [ "$fpo" = 1 ] || fpo=0 ;; *) out "400 Bad Request" '{"result":"fail","error":"fastpath_off"}' ;; esac
 	case "$val" in ''|*[!0-9]*) out "400 Bad Request" '{"result":"fail","error":"value"}' ;; esac
 	# Strip leading zeros with sed, NOT with $((x+0)): the shell reads "064" as octal (= 52).
 	val="$(printf '%s' "$val" | sed 's/^0*//')"
@@ -103,8 +115,9 @@ POST)
 	uci set netparam.main.value="$val"
 	uci set netparam.main.ipv6="$v6"
 	uci set netparam.main.inbound="$inb"
+	uci set netparam.main.fastpath_off="$fpo"
 	uci commit netparam
-	logger -t netparam "web: enabled=$en value=$val ipv6=$v6 inbound=$inb (from ${REMOTE_ADDR:-?})"
+	logger -t netparam "web: enabled=$en value=$val ipv6=$v6 inbound=$inb fastpath_off=$fpo (from ${REMOTE_ADDR:-?})"
 
 	sh "$APPLY" apply >/dev/null 2>&1 || out "500 Internal Server Error" '{"result":"fail","error":"apply"}'
 	out "200 OK" "$(status_json)"

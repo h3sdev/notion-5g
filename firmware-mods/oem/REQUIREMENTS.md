@@ -1,6 +1,12 @@
 # Requirements: H3S firmware features (what H3S checks on the delivered firmware)
 
-Network parameter (TTL): already delivered in netparam-oem-2026-11-24; R0–R12 of that package must still pass, unchanged.
+Network parameter (TTL): already delivered in netparam-oem-2026-11-24; R0–R12 of that package must still pass
+(with 16 `lt_NetParam_*` strings instead of 15, and `option fastpath_off '0'` in `config/netparam`), plus:
+
+- **All connections option (new):** "Parámetro de red" has the checkbox "Aplicar a todas las conexiones…",
+  unchecked by default. Unchecked, `/sys/kernel/fastpath/fp_device/ccinet*/forward` reads `Enabled` (factory).
+  Checked and saved with the network parameter enabled, it reads `Disabled`, also after a firewall reload and a
+  reboot. Disabling the network parameter, "Como de fábrica" or "Valor recomendado" put it back to `Enabled`.
 
 ## Factory state
 

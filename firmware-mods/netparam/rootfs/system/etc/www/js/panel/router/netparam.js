@@ -27,7 +27,8 @@
 				var data = "enabled=" + ($('#NetParamEnable').prop('checked') ? "1" : "0")
 					+ "&value=" + parseInt(val, 10)
 					+ "&ipv6=" + ($('#NetParamIpv6').prop('checked') ? "1" : "0")
-					+ "&inbound=" + ($('#NetParamInbound').prop('checked') ? "1" : "0");
+					+ "&inbound=" + ($('#NetParamInbound').prop('checked') ? "1" : "0")
+					+ "&fastpath_off=" + ($('#NetParamFastpath').prop('checked') ? "1" : "0");
 				request("POST", data, function(ok){
 					showMsgBox(jQuery.i18n.prop("lt_NetParam_title"),
 						jQuery.i18n.prop(ok ? "lt_succ" : "lt_fail"));
@@ -41,7 +42,7 @@
 			$('#lt_NetParam_btnRemove').click(function(){ confirmThen("lt_NetParam_confirmRemove", "action=remove"); });
 
 			$('#NetParamEnable').change(toggleFields);
-			$('#NetParamEnable, #NetParamIpv6, #NetParamInbound').change(updateApply);
+			$('#NetParamEnable, #NetParamIpv6, #NetParamInbound, #NetParamFastpath').change(updateApply);
 			$('#txtNetParam').on('input keyup change', updateApply);
 			updateApply();
 			request("GET", null, null);
@@ -65,7 +66,8 @@
 		function current(){
 			return ($('#NetParamEnable').prop('checked') ? "1" : "0") + "|"
 				+ $.trim($('#txtNetParam').val()) + "|" + ($('#NetParamIpv6').prop('checked') ? "1" : "0")
-				+ "|" + ($('#NetParamInbound').prop('checked') ? "1" : "0");
+				+ "|" + ($('#NetParamInbound').prop('checked') ? "1" : "0")
+				+ "|" + ($('#NetParamFastpath').prop('checked') ? "1" : "0");
 		}
 
 		function updateApply(){
@@ -77,6 +79,7 @@
 			$('#txtNetParam').prop('disabled', !on);
 			$('#NetParamIpv6').prop('disabled', !on);
 			$('#NetParamInbound').prop('disabled', !on);
+			$('#NetParamFastpath').prop('disabled', !on);
 		}
 
 		function render(d){
@@ -84,6 +87,7 @@
 			$('#txtNetParam').val(d.value);
 			$('#NetParamIpv6').prop('checked', d.ipv6 == 1);
 			$('#NetParamInbound').prop('checked', d.inbound == 1);
+			$('#NetParamFastpath').prop('checked', d.fastpath_off == 1);
 			toggleFields();
 			saved = current();
 			updateApply();

@@ -108,9 +108,21 @@ with sync_playwright() as p:
     pg.check("#NetParamInbound"); apply(pg)
     check("incoming checked: INPUT and FORWARD rules", inbound_rules() == "2", inbound_rules())
     check("IPv6 checked again", "--hl-set 70" in rules())
+    def fastpath():
+        return subprocess.run([os.path.join(HERE, "rsh.sh"), "cat /sys/kernel/fastpath/fp_device/ccinet0/forward"],
+                              capture_output=True, text=True, timeout=30).stdout.strip()
+    check("all-connections option: label shown", "aceleración por hardware" in pg.locator("#lt_NetParam_fastpath").inner_text())
+    if pg.is_checked("#NetParamFastpath"):   # start from a known state, whatever the last run left
+        pg.uncheck("#NetParamFastpath"); apply(pg)
+    check("all-connections option: page matches the device (unchecked = fast path on)", fastpath() == "Enabled", fastpath())
+    pg.check("#NetParamFastpath"); apply(pg)
+    check("all-connections checked: fast path off on ccinet0", fastpath() == "Disabled", fastpath())
+    pg.uncheck("#NetParamFastpath"); apply(pg)
+    check("all-connections unchecked: fast path back on", fastpath() == "Enabled", fastpath())
 
     pg.uncheck("#NetParamEnable")
     check("disabling locks the field", pg.is_disabled("#txtNetParam"))
+    check("disabling locks the all-connections option", pg.is_disabled("#NetParamFastpath"))
     apply(pg)
     check("disabled: status", "Desactivado" in pg.locator("#NetParamStatus").inner_text())
     check("disabled: no rules", rules().strip() == "")

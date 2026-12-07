@@ -31,9 +31,9 @@ differ.
 | Path on the device | Required change |
 |---|---|
 | `/system/etc/www/index.html` | exactly one line `<script type="text/javascript" src="js/panel/router/netparam.js" language="javascript"></script>`, placed right after the line that loads `js/panel/router/sipalg.js` |
-| `/system/etc/www/properties/Messages_es.properties` | ends with the 15 `lt_NetParam_*` lines (the last 15 lines of `files/system/etc/www/properties/Messages_es.properties`) |
-| `/system/etc/www/properties/Messages_en.properties` | ends with the 15 `lt_NetParam_*` lines (the last 15 lines of `files/system/etc/www/properties/Messages_en.properties`) |
-| `/system/etc/www/properties/Messages_cn.properties` | ends with the 15 `lt_NetParam_*` lines (the last 15 lines of `files/system/etc/www/properties/Messages_cn.properties`) |
+| `/system/etc/www/properties/Messages_es.properties` | ends with the 16 `lt_NetParam_*` lines (the last 16 lines of `files/system/etc/www/properties/Messages_es.properties`) |
+| `/system/etc/www/properties/Messages_en.properties` | ends with the 16 `lt_NetParam_*` lines (the last 16 lines of `files/system/etc/www/properties/Messages_en.properties`) |
+| `/system/etc/www/properties/Messages_cn.properties` | ends with the 16 `lt_NetParam_*` lines (the last 16 lines of `files/system/etc/www/properties/Messages_cn.properties`) |
 
 Everything else in these files stays as in the base firmware.
 
@@ -53,6 +53,7 @@ config netparam 'main'
 	option ipv6 '1'
 	option iface 'ccinet+'
 	option inbound '1'
+	option fastpath_off '0'
 ```
 
 The factory default `/system/etc/config/firewall` ends with this section, in addition to everything already in it:
@@ -134,6 +135,7 @@ language). `screenshot-netparam.png` shows it. Its contents, top to bottom:
 - field "Valor:" with the hint "(1-255, recomendado 64)";
 - checkbox "Aplicar también a IPv6";
 - checkbox "Aplicar también al tráfico de entrada (para verlo al hacer ping)";
+- checkbox "Aplicar a todas las conexiones: desactiva la aceleración por hardware en la red móvil (…)", unchecked (R13);
 - line "Estado:" with the value and packet counters;
 - buttons "Como de fábrica", "Valor recomendado" and "Aplicar".
 
@@ -151,7 +153,7 @@ the status line.
   - it validates the value: an integer from 1 to 255. Anything else shows "El valor debe ser un número entre
     1 y 255." and changes nothing;
   - it saves, applies at once and shows the firmware's success dialog.
-- **Valor recomendado:** asks Yes/No; "Yes" sets enabled, 64, IPv6 on and incoming on.
+- **Valor recomendado:** asks Yes/No; "Yes" sets enabled, 64, IPv6 on, incoming on and "all connections" off.
 - **Como de fábrica:** asks Yes/No; "Yes" disables the feature and removes all its rules, so each device
   keeps its own TTL, as in the original firmware. The stored value goes back to 64.
 - Unchecking "Activar parámetro de red" greys out the other fields.
@@ -160,9 +162,9 @@ the status line.
 
 - **Session:** it accepts only a logged-in web session, the same `CGISID` cookie as the rest of the UI. A
   request without a valid session gets HTTP 401.
-- **GET** returns `{"result":"ok","enabled":…,"value":…,"ipv6":…,"inbound":…,"iface":…,"active_v4":…,
-  "active_v6":…,"active_in":…,"pkts_v4":…,"pkts_v6":…}`.
-- **POST** `enabled=0|1&value=1..255&ipv6=0|1&inbound=0|1`:
+- **GET** returns `{"result":"ok","enabled":…,"value":…,"ipv6":…,"inbound":…,"fastpath_off":…,"iface":…,
+  "active_v4":…,"active_v6":…,"active_in":…,"fastpath_disabled":…,"pkts_v4":…,"pkts_v6":…}`.
+- **POST** `enabled=0|1&value=1..255&ipv6=0|1&inbound=0|1&fastpath_off=0|1` (`fastpath_off` missing = keep the stored value):
   - it validates strictly and returns 400 on any invalid value, without changing anything;
   - leading zeros are accepted and never read as octal (`064` is 64);
   - it saves with uci, applies, and returns the same JSON as GET.
@@ -172,4 +174,20 @@ the status line.
 
 ## R12 — Factory reset
 
-After a factory reset, R3 (defaults) and R5 (6 rules, value 64) hold again.
+After a factory reset, R3 (defaults) and R5 (6 rules, value 64) hold again, and the fast path is on (R13).
+
+## R13 — All connections (hardware fast path)
+
+Packets that the hardware fast path (`mfp.ko`) forwards skip netfilter, so they leave the mobile interface
+without the value of R5 (measured on a unit: about 93% of forwarded packets). Long-lived connections such as
+VPNs are then cut by the operator every few minutes. The option `fastpath_off` covers this:
+
+- **Default `0`:** the fast path stays as in the factory firmware (`/sys/kernel/fastpath/fp_device/ccinet*/forward`
+  = `Enabled`).
+- **`1`, with the feature enabled:** `firewall.netparam.sh` writes `0` to `forward` of every mobile interface
+  (`ccinet*`), so all forwarded traffic goes through netfilter and leaves with the value. It is re-applied on
+  every firewall reload (R7).
+- **Feature disabled, `remove`, `restore`, or `fastpath_off=0`:** it writes `1` back (fast path on).
+- **Web UI:** a checkbox "Aplicar a todas las conexiones…" below "Aplicar también al tráfico de entrada",
+  unchecked by default and greyed out while the feature is disabled. Its text says that speed may drop.
+- Firmware without `/sys/kernel/fastpath` ignores the option.

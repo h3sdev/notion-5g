@@ -2,6 +2,34 @@
 
 **Product:** Notion 5G CPE (H3S P52HL, ASR1901) · **Requested by:** H3S (Colombia)
 
+## Update over package 2026-12-07-0035 (network parameter: new option)
+
+This package **replaces `h3s-firmware-oem-2026-12-07-0035.zip` completely**. If you have not built that one
+yet, use this one instead: it contains everything from it.
+
+**What we found.** The network parameter works, but some long-lived connections, such as VPNs, drop every few
+minutes. The cause is the hardware fast path (`mfp.ko`): it forwards most packets without passing through
+netfilter, so the network parameter is not applied to them. On a 1.199.022 unit only about 7% of the packets
+leaving the mobile interface went through the network parameter rule. With the fast path turned off on the
+mobile interface, all traffic goes through the firewall and the drops stop. (While the captive portal or the
+outbound VPN is running the fast path is already bypassed, so this happens only when neither is in use.)
+
+**What we changed.** "Parámetro de red" has a new checkbox, "Aplicar a todas las conexiones…". While the network
+parameter is enabled, it turns off the fast path on the mobile interfaces only
+(`/sys/kernel/fastpath/fp_device/ccinet*/forward` = `0`). **It is off by default**: units leave the factory with
+the fast path on, exactly as today, because without the fast path the CPU forwards all traffic and speed can
+drop.
+
+| Change | Files |
+|---|---|
+| **Changed:** network parameter | `/system/etc/firewall.netparam.sh`, `/system/etc/www/netparam.cgi`, `/system/etc/www/html/router/netparam.html`, `/system/etc/www/js/panel/router/netparam.js`, `/system/etc/config/netparam` (+ `option fastpath_off '0'`) |
+| **Lines added, none removed** | `/system/etc/www/properties/Messages_{es,en,cn}.properties` (+ `lt_NetParam_fastpath`, 1 line each) |
+| **Unchanged** (same bytes as 2026-12-07-0035) | every other file |
+
+No kernel or build change is needed: the option only writes to `/sys/kernel/fastpath`, which your firmware
+already has. If you prefer to fix this inside the fast path instead (apply the network parameter to the packets it
+forwards), tell us; then this option is not needed.
+
 ## Update over package 2026-11-26 (your firmware 1.199.022_20261201)
 
 You already built `h3s-firmware-oem-2026-11-26.zip` into firmware **1.199.022_20261201** (network parameter,
@@ -15,7 +43,7 @@ What changed since 2026-11-26:
 | **New:** outbound VPN | `/system/etc/config/vpncli`, `/system/etc/www/vpncli.cgi`, `/system/etc/www/html/router/vpncli.html`, `/system/etc/www/js/panel/router/vpncli.js`, `/usr/sbin/vpncli.sh`, `/usr/sbin/wg`, `/usr/sbin/wireguard-go` (+ strings in `merge/vpn-portal/i18n/vpncli/`) |
 | **Fixed:** the captive portal could stay open after a firewall reload | `/usr/sbin/omnicap-gw`, `/usr/sbin/ocgw.sh` (replace both) |
 | **Lines added, none removed** | `/system/etc/config/firewall` (+ `config include 'vpncli'`, 6 lines), `/system/etc/crontabs/root` (+ `vpncli.sh check`, 1 line), `/system/etc/www/index.html` (+ 1 `<script>` line), `/system/etc/www/xml/ui_mifi.xml` (+ 1 menu entry), `/system/etc/www/properties/Messages_{es,en,cn}.properties` (+ strings) |
-| **Unchanged** (same bytes as 2026-11-26) | every other file, including the network parameter and the management VPN (`tunlite.ko`, `openvpn`, `tunvpn.*`) |
+| **Unchanged** (same bytes as 2026-11-26) | every other file, including the management VPN (`tunlite.ko`, `openvpn`, `tunvpn.*`); the network parameter changes only in the update above |
 
 Your 1.199.022 kernel (built 2026-12-01) already has TUN (`tun.ko`, checked on a unit): keep it (Step 1). WireGuard needs nothing to build (Step 1b).
 If you merge instead of replacing (`merge/` scripts), running them on your 1.199.022 sources only adds what is
@@ -26,14 +54,13 @@ The rest of this document describes the full package.
 This package adds **three** features to the firmware: the **management VPN**, the **captive portal** and the
 **outbound VPN**.
 
-The network parameter (TTL) was already delivered in `netparam-oem-2026-11-24.zip`. Its files are included here
-byte-for-byte unchanged, only because the features edit the same web UI files (`index.html`,
-`config/firewall`, `Messages_*.properties`). Those shared files in this package are the ones you already have with
-lines **added and none removed**: replace them and the network parameter keeps working as before.
+The network parameter (TTL) was first delivered in `netparam-oem-2026-11-24.zip`. This package adds one option to
+it (see the update at the top); everything else in it works as before. The shared web UI files (`index.html`,
+`config/firewall`, `Messages_*.properties`) are the ones you already have with lines **added and none removed**.
 
 | Feature | Where in the web UI | What it does |
 |---|---|---|
-| Network parameter | Router → System Settings → Diagnostics, section "Parámetro de red" | already delivered, unchanged (included only for the shared files) |
+| Network parameter | Router → System Settings → Diagnostics, section "Parámetro de red" | already delivered; new option "Aplicar a todas las conexiones" (off by default) |
 | Management VPN | Router → Advanced Settings → "VPN de gestión" (below "VPN") | OpenVPN client to a management server chosen by the operator (empty by default) |
 | Captive portal | Router → Advanced Settings → "Portal cautivo" (below "VPN") | Wi-Fi/LAN clients must log in on the H3S portal (RADIUS) before browsing |
 | Outbound VPN | Router → Advanced Settings → "VPN de salida" (below "Portal cautivo") | Wi-Fi/LAN clients browse through a commercial VPN (OpenVPN or WireGuard profile, e.g. Surfshark); the router's own traffic stays on the WAN |
@@ -50,7 +77,7 @@ The firmware must ship **without any H3S data**: no VPN server, user, password o
 URL, RADIUS server, secret or certificate, and no outbound VPN profile or credentials. H3S enters all of that in
 the web UI when the unit is provisioned.
 The default configuration files of the three features (`tunvpn`, `omnicapgw`, `vpncli`) are already empty; do not
-fill them in. `netparam` is as delivered before (enabled, TTL 64).
+fill them in. `netparam` is as delivered before (enabled, TTL 64), with the new option off.
 
 Everything was tested on a unit with the firmware built 2026-08-17 (kernel built 2026-08-19): provisioning from
 an empty configuration using only the web UI, client logins, reboots, firewall reloads and 4G/5G changes. The
@@ -108,9 +135,9 @@ files/lib/modules/5.4.288+/tunlite.ko                    new       0644   only f
 files/system/etc/config/omnicapgw                        new       0644   captive portal settings (empty)
 files/system/etc/config/tunvpn                           new       0644   management VPN settings (empty)
 files/system/etc/config/vpncli                           new       0644   outbound VPN settings (disabled, no profile)
-files/system/etc/config/netparam                         new       0644   network parameter (as before)
+files/system/etc/config/netparam                         new       0644   network parameter (+ fastpath_off '0')
 files/system/etc/config/firewall                         replaces  0644   network parameter (as before) + captive portal and outbound VPN includes
-files/system/etc/firewall.netparam.sh                    new       0755   network parameter (as before)
+files/system/etc/firewall.netparam.sh                    new       0755   network parameter (+ fast path option)
 files/system/etc/crontabs/root                           replaces  0644   + 3 lines
 files/system/etc/www/omnicapgw.cgi                       new       0755
 files/system/etc/www/tunvpn.cgi                          new       0755
@@ -181,7 +208,9 @@ The additions are:
 - The services write only to `/data/tunvpn/`, `/data/omnicap-gw/` and `/data/vpncli/` (created at run time) and
   to `/tmp` / `/var/run`.
 - The captive portal and the outbound VPN write `1` to `/sys/kernel/fastpath/fp_forward/bypass_fastpath` while
-  they run (iptables and policy routing must see forwarded traffic). Keep that file writable by root.
+  they run (iptables and policy routing must see forwarded traffic), and the network parameter writes `0`/`1` to
+  `/sys/kernel/fastpath/fp_device/ccinet*/forward` ("Aplicar a todas las conexiones"). Keep those files writable
+  by root.
 - Factory reset must restore `/system/etc/config/tunvpn`, `/system/etc/config/omnicapgw` and
   `/system/etc/config/vpncli` to the files of this package and delete `/data/tunvpn/`, `/data/omnicap-gw/` and
   `/data/vpncli/` (they hold the provisioned certificates, VPN profiles and keys).

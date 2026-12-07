@@ -2,7 +2,7 @@
 """End-to-end test of /netparam.cgi on the device (auth, CSRF, validation, persistence).
 
 Usage:  NOTION_PASS=<root ssh password> python3 tools/test_cgi.py
-Leaves the device at enabled=1, value=64, ipv6=1.
+Leaves the device at enabled=1, value=64, ipv6=1, fastpath_off=0.
 """
 import os, subprocess, sys, urllib.error, urllib.request
 
@@ -66,15 +66,32 @@ t("POST inbound=1: incoming too", 200, "enabled=1&value=64&ipv6=1&inbound=1", ha
 rsh('echo "INPUT/FORWARD rules with inbound=1: $(iptables -t mangle -S | grep netparam | grep -c -E "^-A (INPUT|FORWARD)") v4, '
     '$(ip6tables -t mangle -S | grep netparam | grep -c -E "^-A (INPUT|FORWARD)") v6; '
     'modem ping shows $(ping -c1 8.8.8.8 | grep -o "ttl=[0-9]*")"')
+FP = "cat /sys/kernel/fastpath/fp_device/ccinet0/forward"
+t("POST fastpath_off=2", 400, "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=2")
+t("POST fastpath_off=1: fast path off on the mobile interface", 200,
+  "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=1", has=('"fastpath_off":1', '"fastpath_disabled":true'))
+rsh(f'echo "ccinet0 fast path: $({FP})"; fw3 -q reload; sleep 1; echo "after fw3 reload: $({FP})"')
+t("GET after fw3 reload: fast path still off", 200, has=('"fastpath_off":1', '"fastpath_disabled":true'))
+t("POST enabled=0 keeps the choice but puts the fast path back", 200,
+  "enabled=0&value=64&ipv6=1&inbound=1&fastpath_off=1", has=('"fastpath_off":1', '"fastpath_disabled":false'))
+t("POST enabled=1 fastpath_off=1 again", 200,
+  "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=1", has=('"fastpath_disabled":true',))
+t("POST without fastpath_off (old page) keeps the stored choice", 200,
+  "enabled=1&value=64&ipv6=1&inbound=1", has=('"fastpath_off":1', '"fastpath_disabled":true'))
+t("POST fastpath_off=0: fast path back on", 200,
+  "enabled=1&value=64&ipv6=1&inbound=1&fastpath_off=0", has=('"fastpath_off":0', '"fastpath_disabled":false'))
+rsh(f'echo "ccinet0 fast path: $({FP})"')
 t("POST action=bogus", 400, "action=bogus")
 t("POST action=remove without X-Requested-With (CSRF)", 403, "action=remove", xrw=False)
-t("POST ttl=70 before remove/restore", 200, "enabled=1&value=70&ipv6=0", ttl=70)
-t("POST action=remove: disabled, no rules", 200, "action=remove",
-  has=('"enabled":0', '"active_v4":false', '"active_v6":false', '"active_in":false'))
+t("POST ttl=70 before remove/restore (fast path off)", 200, "enabled=1&value=70&ipv6=0&fastpath_off=1", ttl=70,
+  has=('"fastpath_disabled":true',))
+t("POST action=remove: disabled, no rules, fast path back on", 200, "action=remove",
+  has=('"enabled":0', '"active_v4":false', '"active_v6":false', '"active_in":false', '"fastpath_disabled":false'))
 rsh('echo "rules after remove: $(iptables -t mangle -S | grep -c netparam) v4, '
     '$(ip6tables -t mangle -S | grep -c netparam) v6"')
 t("POST action=restore: enabled, 64, IPv6", 200, "action=restore", ttl=64,
-  has=('"enabled":1', '"ipv6":1', '"inbound":1', '"active_v4":true', '"active_v6":true', '"active_in":true'))
+  has=('"enabled":1', '"ipv6":1', '"inbound":1', '"active_v4":true', '"active_v6":true', '"active_in":true',
+       '"fastpath_off":0', '"fastpath_disabled":false'))
 rsh("logread | grep netparam | tail -8")
 print("ALL OK" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)
