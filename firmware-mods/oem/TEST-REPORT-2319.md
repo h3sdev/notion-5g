@@ -35,7 +35,7 @@ la interfaz web (Chromium/Playwright, `tools/e2e/`); el teléfono, por ADB. SSH 
 | 12 | VPN de salida cargada por GUI (perfil + CA/cert/clave + usuario) | GUI | ✅ "Conectada", clave no se muestra |
 | 13 | Teléfono por la VPN | ADB | ✅ IP de Surfshark (EE. UU.); regla `900: iif br-lan lookup 751` |
 | 14 | **Corrección 1:** Banda ancha dual "Red móvil (preferido) + Ethernet" con la VPN | GUI + ADB | ✅ el teléfono sigue por Surfshark (en 0301 se quedaba sin internet) |
-| 15 | Cortar la SIM por GUI con la VPN y el modo dual | GUI + ADB | ✅ sin fuga (0 rechazos, 0 flujos fuera); ⚠️ el teléfono queda **~30–40 s sin respuesta** y vuelve por la misma IP de VPN, ahora por cable |
+| 15 | Cortar la SIM por GUI con la VPN y el modo dual | GUI + ADB | ✅ sin fuga (0 rechazos, 0 flujos fuera); ⚠️ el teléfono queda **~40 s sin respuesta**, igual que sin VPN (novedad 1: mwan3) |
 | 16 | Devolver la SIM | GUI + ADB | ✅ ruta por la SIM, teléfono por la VPN |
 | 17 | Kill switch ("permitir sin VPN" apagado por GUI, túnel caído) | GUI + ADB | ✅ teléfono sin internet, 0 flujos fuera del túnel; reconecta ~10 s tras desbloquear y la LAN se reabre al siguiente minuto |
 | 18 | VPN de gestión aprovisionada solo por GUI | GUI + SSH | ✅ 5/5; SSH desde el servidor por 10.77.88.2 |
@@ -44,12 +44,22 @@ la interfaz web (Chromium/Playwright, `tools/e2e/`); el teléfono, por ADB. SSH 
 | 21 | Reinicios inesperados | `/data/eeh_journal.txt` | ✅ solo los 3 arranques de la prueba (04:09, 04:20, 04:40) |
 | 22 | Apagar todo por GUI | GUI + SSH | ✅ bypass 0, sin reglas 900/mwan3, teléfono con internet directo |
 
-## Novedades
+## Novedades (revisadas con Fable y repetidas con registro cada 1 s)
 
-1. **Las dos correcciones funcionan en el firmware del fabricante** (puntos 9 y 14).
-2. Cortar la SIM con VPN + modo dual deja al cliente ~30–40 s sin servicio hasta que el túnel pasa al cable (punto 15). No hay fuga. En 0301 se vio sin corte al pasar por las mismas salidas; mirar si se repite.
-3. Tras un reinicio, con "permitir sin VPN" marcado, la LAN sale **sin VPN** entre que el túnel conecta (~114 s) y el siguiente `check` del minuto (~172 s). Es lo que pide esa opción, pero conviene saberlo; no se probó el reinicio con la opción desmarcada.
-4. `verify-firmware.sh` da falsos FAIL con este firmware (binarios reprocesados por el fabricante y F6 en estado de fábrica). Hay que ajustarlo.
+1. **Corte de ~40 s al perder la SIM con Banda ancha dual: es de mwan3 del fabricante, no de la VPN.**
+   - **Con VPN:** la SIM cae a las 09:57:52 y la ruta por defecto pasa al cable en 1 s. OpenVPN recibe "Network unreachable" hasta que mwan3track declara la SIM "offline" a las 09:58:41, y el teléfono vuelve a las 09:58:40.
+   - **Sin VPN pasa lo mismo:** la SIM cae a las 10:01:22, el teléfono vuelve a las ~10:02:00 y mwan3 la declara offline a las 10:02:06.
+   - **Por qué:** al caer `ccinet0` la interfaz `wan0` no baja ("link connectivity loss"), así que mwan3 sigue mandando conexiones a la SIM hasta que fallan 4–5 rondas de ping (cada ~10 s a 8.8.4.4, 8.8.8.8, 208.67.222.222 y 208.67.220.220).
+   - Con el cable no pasa (~3 s), porque al desconectar baja la interfaz.
+   - La nota "en el acto" de la prueba 17 del 0301 medía la ruta, no el teléfono.
+   - **Posible mejora del fabricante (opcional):** bajar `wan0` cuando cae `ccinet0`, o acortar `interval`/`down` en mwan3.
+2. **VPN de salida: hasta ~60 s sin VPN tras conectar el túnel (defecto real, menor).**
+   - **Causa:** `vpncli.sh check` (cron) arranca el túnel y aplica las reglas en el acto, antes de que conecte. Con "permitir sin VPN" marcado deja la LAN abierta y no vuelve a mirar hasta el minuto siguiente. Solo `restart` espera a que conecte.
+   - **Cuándo pasa:** tras cada arranque y tras cada reconexión.
+   - **Con "permitir sin VPN" desmarcado** no hay fuga: es un corte de hasta 60 s.
+   - **Arreglo propuesto por Fable:** sacar la espera de `restart` a una función y llamarla también desde `check`. Va en segundo plano, fuera del bloqueo y hasta ~54 s. No aplicado aún.
+   - **Pendiente medir:** si en el arranque hay algún momento sin protección antes del primer `check` con la opción desmarcada.
+3. `verify-firmware.sh` da falsos FAIL con este firmware (binarios reprocesados por el fabricante y F6 en estado de fábrica). Hay que ajustarlo.
 
 ## No probado esta vez
 
