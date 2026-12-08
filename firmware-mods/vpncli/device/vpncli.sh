@@ -5,7 +5,8 @@
 #   * * * * * /usr/sbin/vpncli.sh check          (firewall.vpncli: type script, path /usr/sbin/vpncli.sh, reload 1)
 # Settings in uci (package vpncli, web UI: Router > Advanced > Outbound VPN), profiles in /data/vpncli/profiles.
 #
-#   vpncli.sh check                    start the tunnel if enabled and not running, apply the rules
+#   vpncli.sh check                    start the tunnel if enabled and not running, apply the rules (again in the
+#                                      background as soon as it connects)
 #   vpncli.sh                          (fw3 include) apply the rules only
 #   vpncli.sh restart                  restart the tunnel, apply now and again once it is connected
 #   vpncli.sh stop                     stop the tunnel and remove every rule (network open); uci untouched
@@ -491,6 +492,14 @@ locked() {
 	fi
 }
 apply() { locked apply_locked; }
+# apply again as soon as the tunnel connects: otherwise the LAN keeps its pre-connection mode (open with
+# allow_down=1, blocked with 0) until the next cron check, up to 60 s. Background and outside the lock (never
+# call it inside locked). Gives up after ~54 s without applying (a stop meanwhile must stay stopped; the next
+# check takes over), so at most 2-3 waiters live at once and their applies are idempotent.
+apply_when_up() {
+	( t=$(ptype); i=0; while [ $i -lt 27 ]; do sleep 2; connected "$t" && { apply; break; }; i=$((i + 1)); done ) \
+		</dev/null >/dev/null 2>&1 &
+}
 
 status() {
 	en=0; enabled && en=1
@@ -532,6 +541,7 @@ case "$1" in
 check)
 	enabled || exit 0
 	locked eval 'start_tunnel; apply_locked'
+	t=$(ptype); running "$t" && ! connected "$t" && apply_when_up   # just started or reconnecting
 	# stale WireGuard handshake: resolve the endpoint name again (after apply: the lookup may be slow)
 	if [ "$(ptype)" = wg ] && [ -d /sys/class/net/wgcli ] && ! wg_fresh; then
 		f=$(pfile "$(cfg active)")
@@ -546,11 +556,7 @@ check)
 	;;
 restart)
 	locked eval 'stop_tunnel; enabled && start_tunnel; apply_locked'
-	if enabled; then
-		# apply again as soon as the tunnel is connected (or after 30 s), without holding up the CGI
-		( t=$(ptype); i=0; while [ $i -lt 15 ]; do sleep 2; connected "$t" && break; i=$((i + 1)); done; apply ) \
-			</dev/null >/dev/null 2>&1 &
-	fi
+	if enabled; then apply_when_up; fi   # without holding up the CGI (exit 0 when disabled)
 	;;
 stop) locked eval 'stop_tunnel; teardown; newexit wan'; log "stopped, rules removed" ;;
 status) status ;;

@@ -2,6 +2,18 @@
 
 **Product:** Notion 5G CPE (H3S P52HL, ASR1901) · **Requested by:** H3S (Colombia)
 
+## Update over package 2026-12-07-2319 (one improvement to the outbound VPN)
+
+We tested your firmware built from `h3s-firmware-oem-2026-12-07-2319.zip` end to end: both fixes of that package
+work. This package adds one improvement. **It replaces the 2319 package completely**; only one file differs.
+
+| Change | Files |
+|---|---|
+| **Outbound VPN applies its rules as soon as the tunnel connects.** Before, the rules were checked once a minute (crontab), so after every boot or reconnect LAN clients waited up to 60 s more: with the default settings they had no internet for that time, and with "allow internet if the VPN is down" ticked their traffic kept going out without the VPN although the VPN was already connected. Now a short background wait applies the rules 1-2 s after the tunnel connects. Tested on your firmware: boot, reconnect, enable/disable from the web page, dual WAN, OpenVPN and WireGuard. | `/usr/sbin/vpncli.sh` |
+
+Every other file is unchanged (same bytes as 2319), except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only
+its embedded build stamp differs; the one you already have (from 0035) is fine, keep it if you prefer.
+
 ## Update over package 2026-12-07-0301 (two fixes found testing your new firmware)
 
 We tested your firmware built from `h3s-firmware-oem-2026-12-07-0301.zip` end to end (web UI, a phone on Wi-Fi,

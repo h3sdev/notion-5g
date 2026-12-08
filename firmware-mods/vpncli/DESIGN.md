@@ -115,9 +115,9 @@ Test hook: `VPNCLI_DIR` in the environment replaces `/data/vpncli` (used by the 
 
 | Command | Does | Output / exit |
 |---|---|---|
-| `check` | cron: disabled -> exit 0. Enabled: start the tunnel if it is not running, re-resolve a stale WireGuard endpoint, `apply`, rotate the log | silent, 0 |
+| `check` | cron: disabled -> exit 0. Enabled: start the tunnel if it is not running, re-resolve a stale WireGuard endpoint, `apply`, rotate the log. If the tunnel runs but is not connected yet (just started or reconnecting), a background waiter applies again as soon as it connects (checks every 2 s, up to ~54 s), so the LAN does not keep its open/blocked mode until the next minute | silent, 0 |
 | (no argument) | fw3 include: `apply` only. Must not `exit` (fw3 may source includes in one shell), must not call fw3, must return in < 2 s | silent |
-| `restart` | stop the tunnel; if enabled start it; `apply`. Returns within ~3 s: waiting for the tunnel (up to 30 s, then `apply`) runs in the background | silent, 0 |
+| `restart` | stop the tunnel; if enabled start it; `apply`. Returns within ~3 s: the same background waiter as `check` applies as soon as the tunnel connects (up to ~54 s) | silent, 0 |
 | `stop` | stop the tunnel and remove every rule, route and file of section 5 (network open). Does not touch uci | silent, 0 |
 | `status` | section 3.1 | key=value lines, 0 |
 | `list` | section 3.2 | one line per profile, 0 |
