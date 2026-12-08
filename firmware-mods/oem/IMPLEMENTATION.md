@@ -13,8 +13,8 @@ completely**; only the files below differ from it.
 | **Outbound VPN with "Banda ancha dual" (WAN + mobile backup).** With dual WAN enabled, LAN clients had no internet while the outbound VPN was on: the dual-WAN routing rules (priority 1001 and up) ran before the VPN rule (7510) and sent the traffic to the WAN, where the VPN's kill switch blocked it (nothing leaked). The VPN rule now has priority **900**, ahead of them (not 1000-3999: stopping dual WAN deletes every rule in that range). Tested: the VPN keeps working while the unit switches between SIM and cable. | `/usr/sbin/vpncli.sh` (one line: `PRIO=900`) |
 | **Network parameter option "Aplicar a todas las conexiones" after a reboot.** At boot, `/usr/bin/router` writes `bypass_fastpath` once, after the firewall applied the option, and turns it off until the next firewall reload. A crontab line now checks every minute and sets it again (only if the option set it). Tested: back on about 1-2 minutes after boot. | `/system/etc/firewall.netparam.sh` (new `check` mode); `/system/etc/crontabs/root` (+ `* * * * * /system/etc/firewall.netparam.sh check`, 1 line added, none removed) |
 
-Every other file is unchanged (same bytes as 0301), except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only its embedded build stamp (commit) differs. Question: which setting does `/usr/bin/router` read when it
-writes `bypass_fastpath` at boot? If it can be left alone, the crontab line only acts when the value was changed.
+Every other file is unchanged (same bytes as 0301), except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only its embedded build stamp (commit) differs. Optional question, **no change needed on your side** (do not modify `/usr/bin/router`): which setting does it read when it
+writes `bypass_fastpath` at boot? The package works without the answer; knowing it would only let us remove the 1-2 minute gap after boot.
 
 ## Update over package 2026-12-07-0035 (network parameter: new option)
 
