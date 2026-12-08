@@ -46,6 +46,7 @@ SSH solo para verificar (reglas, contadores, md5, logs).
 | `gui_portal.py on\|off` | portal cautivo |
 | `gui_vpn.py <usuario> <clave> <salida>` | carga el perfil Surfshark desde `Downloads\h3s_router_5g_openvpn.zip` y conecta |
 | `gui_vpn_onoff.py on\|off` | VPN de salida con el perfil guardado |
+| `gui_allow.py 0\|1` | "Permitir Internet si la VPN está caída" (kill switch) |
 | `gui_np.py 0\|1` | "Aplicar a todas las conexiones" |
 | `gui_reboot.py`, `gui_factory.py` | reinicio, restablecimiento de fábrica |
 | `gui_text.py [menú...]` | texto visible de la página |
