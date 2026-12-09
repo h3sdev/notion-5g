@@ -14,9 +14,6 @@ work. This package adds one improvement. **It replaces the 2319 package complete
 Every other file is unchanged (same bytes as 2319), except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only
 its embedded build stamp differs; the one you already have (from 0035) is fine, keep it if you prefer.
 
-If you already received package `h3s-firmware-oem-2026-12-08-1155`, this one replaces it: same files, plus the
-optional request below.
-
 ### Optional request: WireGuard kernel module
 
 Please add the WireGuard kernel module to this build. It only makes WireGuard profiles of the outbound VPN faster
