@@ -2,7 +2,7 @@
 
 **Product:** Notion 5G CPE (H3S P52HL, ASR1901) · **Requested by:** H3S (Colombia)
 
-## Update over package 2026-12-07-2319 (one improvement to the outbound VPN)
+## Update over package 2026-12-07-2319 (one improvement to the outbound VPN, one optional request)
 
 We tested your firmware built from `h3s-firmware-oem-2026-12-07-2319.zip` end to end: both fixes of that package
 work. This package adds one improvement. **It replaces the 2319 package completely**; only one file differs.
@@ -13,6 +13,45 @@ work. This package adds one improvement. **It replaces the 2319 package complete
 
 Every other file is unchanged (same bytes as 2319), except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only
 its embedded build stamp differs; the one you already have (from 0035) is fine, keep it if you prefer.
+
+If you already received package `h3s-firmware-oem-2026-12-08-1155`, this one replaces it: same files, plus the
+optional request below.
+
+### Optional request: WireGuard kernel module
+
+Please add the WireGuard kernel module to this build. It only makes WireGuard profiles of the outbound VPN faster
+and lighter (today they run in userspace: about 72 Mbps maximum and 4-6 MB of RAM).
+
+**Nothing else changes.** Keep `/usr/sbin/wireguard-go` and `/usr/sbin/wg` in the image: `vpncli.sh` uses the
+kernel module when it is present and `wireguard-go` otherwise, with no change to our files. **If you cannot do it,
+just tell us and skip this section; everything works as today.**
+
+1. **Kernel.** Build it from your own kernel tree (your kernel has its own structure layouts, so a module built
+   elsewhere is not safe). Your kernel seems to contain the 5.4 WireGuard backport already: it exports
+   `chacha_block_generic`, which only the backport adds (OpenWrt 21.02
+   `target/linux/generic/backport-5.4/080-wireguard-*`). If `drivers/net/wireguard/` exists in your tree, set:
+
+       CONFIG_WIREGUARD=m
+       # CONFIG_WIREGUARD_DEBUG is not set
+
+   (OpenWrt package `kmod-wireguard`). Build it as a module (`=m`, not `=y`). Accept what Kconfig selects with it
+   (`NET_UDP_TUNNEL`, `DST_CACHE`, `CRYPTO_LIB_CURVE25519`, `CRYPTO_LIB_CHACHA20POLY1305`, `ARM_CRYPTO`,
+   `CRYPTO_CHACHA20_NEON`, `CRYPTO_POLY1305_ARM`, `CRYPTO_CURVE25519_NEON`). If `curve25519-core.S` does not
+   assemble with your toolchain, disable only `CRYPTO_CURVE25519_NEON`.
+   If the directory does not exist: apply that OpenWrt patch series, or build `wireguard-linux-compat`
+   v1.0.20220627 against your tree.
+2. **Image.** `wireguard.ko` and every module it depends on (`modinfo -F depends wireguard.ko`, recursively;
+   usually `libchacha`, `chacha-neon`, `libpoly1305`, `poly1305-arm`, `libchacha20poly1305`, `libcurve25519`,
+   `libcurve25519-generic`, `curve25519-neon`). Keep `udp_tunnel.ko`, `ip6_udp_tunnel.ko` and the full `ip`
+   (iproute2) binary, already present.
+3. **Load at boot.** A file `/etc/modules.d/wireguard` listing the modules in dependency order, `wireguard` last.
+4. **Check on a unit and send us the output, and which option of step 1 you used:**
+
+       lsmod | grep wireguard
+       ip link add t type wireguard && ip link del t && echo OK
+       dmesg | grep -i -e wireguard -e oops -e BUG
+
+H3S will then test WireGuard profiles on the new firmware (kernel module in use, speed, memory, reboots).
 
 ## Update over package 2026-12-07-0301 (two fixes found testing your new firmware)
 
@@ -140,8 +179,8 @@ WireGuard profiles work with this package as it is, like OpenVPN: it ships `/usr
 WireGuard 0.0.20250522; it uses the TUN device of Step 1) and `/usr/sbin/wg` (wireguard-tools 1.0.20250521, `wg`
 only, no wg-quick), both built by H3S. Nothing else is needed.
 
-Optional, faster: if you add `kmod-wireguard` (the 5.4 backport `wireguard-linux-compat`) to the image,
-`vpncli.sh` uses the kernel module automatically and `wireguard-go` stays unused. Not required.
+Optional, faster: the WireGuard kernel module; see "Optional request: WireGuard kernel module" at the top.
+`vpncli.sh` uses it automatically when present. Not required.
 
 **Keep in the image** (already present): `xt_TCPMSS`, `xt_nat`, `xt_MASQUERADE`, `xt_conntrack`, `ip6t_REJECT`,
 and the fw3 custom chains (`forwarding_rule`): the outbound VPN uses them.
