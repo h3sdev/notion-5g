@@ -45,7 +45,7 @@ just tell us and skip this section; everything works as today.**
 4. **Check on a unit and send us the output, and which option of step 1 you used:**
 
        lsmod | grep wireguard
-       ip link add t type wireguard && ip link del t && echo OK
+       ip link add wgtest type wireguard && ip link del wgtest && echo OK
        dmesg | grep -i -e wireguard -e oops -e BUG
 
 H3S will then test WireGuard profiles on the new firmware (kernel module in use, speed, memory, reboots).

@@ -1,0 +1,27 @@
+# Prueba: firmware del fabricante sobre el paquete OEM 2026-12-09-1826 (2026-12-10)
+
+Firmware: kernel `5.4.288+ #27 SMP PREEMPT Thu Dec 10 01:25:18 UTC 2026`, OpenWrt 24.10-SNAPSHOT r0-543d798e94.
+Método: interfaz web (Playwright) + celular Samsung por ADB/CDP; SSH solo para verificar.
+
+| # | Prueba | Resultado |
+|---|---|---|
+| 1 | `vpncli.sh` del paquete | OK, md5 bd062fcf… (el probado) |
+| 2 | Módulo WireGuard del kernel | OK: `wireguard` + `chacha_neon`, `poly1305_arm`, `curve25519_neon`, `libchacha20poly1305`, `libcurve25519_generic` cargados al arrancar (`/etc/modules.d/wireguard`), ~164 KB en total; `ip link add wgcli type wireguard` funciona |
+| 3 | vpncli usa el kernel | OK: `wgcli` de tipo `wireguard` (no tun), sin wireguard-go del cliente |
+| 4 | VPN aplica al conectar (apply_when_up) | OK: handshake en t=973 s, regla `lookup 751` en t=974 s (1 s) |
+| 5 | `verify-firmware.sh` | Solo las diferencias conocidas: binarios re-strippeados por el fabricante (misma revisión de Go/versión, tamaño menor), web/Messages fusionados, F6 falso; `omnicap-gw` = build de 0035 (aceptado) |
+| 6 | `verify-device.sh` (parámetro de red) | ALL OK |
+| 7 | `test_ui_vpncli.py` ×2 | OK salvo fallos intermitentes del entorno: "tráfico de este PC al túnel" (métrica Wi-Fi del i7) en una corrida, error JS `scrollHeight` en la otra (ver abajo) |
+| 8 | test_cgi netparam / vpncli / omnicap, test_ui netparam | ALL OK |
+| 9 | Registro del portal (`test_register_ui.py`) | ALL OK |
+| 10 | Celular: portal sin registro → redirección → registro → internet | OK (IP pública de la SIM) |
+| 11 | VPN de gestión por la web (`test_provision_ui.py`) | OK conectada; ping y SSH (dropbear) en 10.77.88.2 desde h3s-dev. Los 2 FAIL del portal son porque ya estaba provisionado |
+| 12 | Reinicio por la web, a los 3-4 min | OK: fast path, portal, tunvpn, 3 reglas del parámetro de red, módulo WireGuard; `eeh_journal` sin reinicios inesperados; celular vuelve con "Continuar navegando" |
+
+Hallazgo nuestro (no del fabricante, `vpncli.js` idéntico al paquete): si la respuesta del estado llega después de salir
+de la página, `$('#vpncLog')[0]` es `undefined` y salta `Cannot read properties of undefined (reading 'scrollHeight')`.
+Inofensivo para el usuario. Arreglo para un próximo incremento: `if(!lg){ return; }` antes de leer `scrollHeight`.
+
+No hecho: velocidad del túnel con el módulo (falta sudo en WSL/h3s-dev o un túnel en el Windows del i7);
+VPN de salida con un proveedor real desde el celular (perfil Surfshark); banda ancha dual con corte de cable;
+restablecimiento de fábrica.
