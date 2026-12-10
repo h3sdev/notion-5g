@@ -17,11 +17,13 @@ Método: interfaz web (Playwright) + celular Samsung por ADB/CDP; SSH solo para 
 | 10 | Celular: portal sin registro → redirección → registro → internet | OK (IP pública de la SIM) |
 | 11 | VPN de gestión por la web (`test_provision_ui.py`) | OK conectada; ping y SSH (dropbear) en 10.77.88.2 desde h3s-dev. Los 2 FAIL del portal son porque ya estaba provisionado |
 | 12 | Reinicio por la web, a los 3-4 min | OK: fast path, portal, tunvpn, 3 reglas del parámetro de red, módulo WireGuard; `eeh_journal` sin reinicios inesperados; celular vuelve con "Continuar navegando" |
+| 13 | VPN de salida real (Surfshark, OpenVPN UDP) por la web, celular | OK: IP pública del celular = servidor VPN (212.32.50.48); regla de la LAN 3 s después de "Initialization Sequence Completed" |
+| 14 | Kill switch (permitir sin VPN desmarcado), túnel cortado con iptables | OK: el celular sin internet ~2 min, nunca por la SIM; OpenVPN reconectó solo a otro servidor (89.187.171.169) |
 
 Hallazgo nuestro (no del fabricante, `vpncli.js` idéntico al paquete): si la respuesta del estado llega después de salir
 de la página, `$('#vpncLog')[0]` es `undefined` y salta `Cannot read properties of undefined (reading 'scrollHeight')`.
 Inofensivo para el usuario. Arreglo para un próximo incremento: `if(!lg){ return; }` antes de leer `scrollHeight`.
 
 No hecho: velocidad del túnel con el módulo (falta sudo en WSL/h3s-dev o un túnel en el Windows del i7);
-VPN de salida con un proveedor real desde el celular (perfil Surfshark); banda ancha dual con corte de cable;
+banda ancha dual con corte de cable;
 restablecimiento de fábrica.
