@@ -23,9 +23,10 @@ Método: interfaz web (Playwright) + celular Samsung por ADB/CDP; SSH solo para 
 | 16 | Banda ancha dual "Ethernet (preferido) + Red móvil" con VPN Surfshark y portal: cable WAN quitado por una persona | OK: puerto 0 sin enlace 19:07:24 → ruta por la SIM 19:07:25 (1 s); celular siempre por la VPN (63 lecturas, ninguna por SIM/cable) |
 | 17 | Cable reconectado | OK: enlace 19:30:40 → `wan` online y ruta por el cable 19:30:42-43 (2-3 s); VPN conectada y celular por la VPN |
 | 18 | Repetición limpia del corte (la 1.ª tuvo el cable mal reconectado y el i7 sin red un rato) | OK: sin enlace 19:34:04 → SIM 19:34:06; enlace 19:36:43 → DHCP 192.168.2.85 en el mismo segundo → `wan` online 19:36:46; celular por la VPN en las 35 lecturas, ninguna fuera |
+| 19 | Restablecimiento de fábrica por la web | OK: arranca en ~1 min; a los 4 min VPN de salida apagada sin perfiles, VPN de gestión y portal apagados, modo WAN NINGUNO (SIM métrica 10), `vpncli.sh` y módulo WireGuard presentes; `verify-firmware.sh` sección de estado de fábrica sin fallos (solo las diferencias conocidas de archivos y F6), `verify-device.sh` ALL OK; celular navega por la SIM |
 
 Hallazgo nuestro (no del fabricante, `vpncli.js` idéntico al paquete): si la respuesta del estado llega después de salir
 de la página, `$('#vpncLog')[0]` es `undefined` y salta `Cannot read properties of undefined (reading 'scrollHeight')`.
 Inofensivo para el usuario. Arreglo para un próximo incremento: `if(!lg){ return; }` antes de leer `scrollHeight`.
 
-No hecho: restablecimiento de fábrica.
+Todo lo previsto quedó probado.
