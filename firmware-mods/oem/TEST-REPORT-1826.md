@@ -19,11 +19,11 @@ Método: interfaz web (Playwright) + celular Samsung por ADB/CDP; SSH solo para 
 | 12 | Reinicio por la web, a los 3-4 min | OK: fast path, portal, tunvpn, 3 reglas del parámetro de red, módulo WireGuard; `eeh_journal` sin reinicios inesperados; celular vuelve con "Continuar navegando" |
 | 13 | VPN de salida real (Surfshark, OpenVPN UDP) por la web, celular | OK: IP pública del celular = servidor VPN (212.32.50.48); regla de la LAN 3 s después de "Initialization Sequence Completed" |
 | 14 | Kill switch (permitir sin VPN desmarcado), túnel cortado con iptables | OK: el celular sin internet ~2 min, nunca por la SIM; OpenVPN reconectó solo a otro servidor (89.187.171.169) |
+| 15 | Velocidad WireGuard con el módulo del kernel (router ↔ peer userspace netstack en el WSL del i7 por la LAN, `nc` 15 s) | **Subida 332 Mbps, bajada 273 Mbps**, CPU 40-58 % libre, ~1 MB de RAM durante la prueba. Antes con wireguard-go (GOMEMLIMIT 12 MiB): ~72 Mbps y 4-6 MB |
 
 Hallazgo nuestro (no del fabricante, `vpncli.js` idéntico al paquete): si la respuesta del estado llega después de salir
 de la página, `$('#vpncLog')[0]` es `undefined` y salta `Cannot read properties of undefined (reading 'scrollHeight')`.
 Inofensivo para el usuario. Arreglo para un próximo incremento: `if(!lg){ return; }` antes de leer `scrollHeight`.
 
-No hecho: velocidad del túnel con el módulo (falta sudo en WSL/h3s-dev o un túnel en el Windows del i7);
-banda ancha dual con corte de cable;
+No hecho: banda ancha dual con corte de cable;
 restablecimiento de fábrica.
