@@ -20,10 +20,11 @@ Método: interfaz web (Playwright) + celular Samsung por ADB/CDP; SSH solo para 
 | 13 | VPN de salida real (Surfshark, OpenVPN UDP) por la web, celular | OK: IP pública del celular = servidor VPN (212.32.50.48); regla de la LAN 3 s después de "Initialization Sequence Completed" |
 | 14 | Kill switch (permitir sin VPN desmarcado), túnel cortado con iptables | OK: el celular sin internet ~2 min, nunca por la SIM; OpenVPN reconectó solo a otro servidor (89.187.171.169) |
 | 15 | Velocidad WireGuard con el módulo del kernel (router ↔ peer userspace netstack en el WSL del i7 por la LAN, `nc` 15 s) | **Subida 332 Mbps, bajada 273 Mbps**, CPU 40-58 % libre, ~1 MB de RAM durante la prueba. Antes con wireguard-go (GOMEMLIMIT 12 MiB): ~72 Mbps y 4-6 MB |
+| 16 | Banda ancha dual "Ethernet (preferido) + Red móvil" con VPN Surfshark y portal: cable WAN quitado por una persona | OK: puerto 0 sin enlace 19:07:24 → ruta por la SIM 19:07:25 (1 s); celular siempre por la VPN (63 lecturas, ninguna por SIM/cable) |
+| 17 | Cable reconectado | OK: enlace 19:30:40 → `wan` online y ruta por el cable 19:30:42-43 (2-3 s); VPN conectada y celular por la VPN |
 
 Hallazgo nuestro (no del fabricante, `vpncli.js` idéntico al paquete): si la respuesta del estado llega después de salir
 de la página, `$('#vpncLog')[0]` es `undefined` y salta `Cannot read properties of undefined (reading 'scrollHeight')`.
 Inofensivo para el usuario. Arreglo para un próximo incremento: `if(!lg){ return; }` antes de leer `scrollHeight`.
 
-No hecho: banda ancha dual con corte de cable;
-restablecimiento de fábrica.
+No hecho: restablecimiento de fábrica.
