@@ -117,6 +117,7 @@
 				},
 				error: function(xhr){
 					if(xhr.status == 401){ clearAuthheader(); return; }   // session expired -> login
+					if(saved === null){ saved = ""; updateApply(); }   // first load failed: Apply must not stay grey
 					if(done){ done(false); }
 				}
 			});

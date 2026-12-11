@@ -15,6 +15,7 @@
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 D=/data/tunvpn            # writable: generated client.conf, auth.txt, ca.crt (uploaded in the web UI)
 PIDF=/var/run/tunvpn.pid
+LOCK=/var/run/tunvpn.lock
 # Binaries: in the firmware image (/usr/sbin, /lib/modules) or, on a unit installed in the field, in $D.
 OVPN=/usr/sbin/openvpn; [ -x "$OVPN" ] || OVPN=$D/openvpn
 # The only kernel build tunlite.ko was made for (see BUILD.md); any other kernel needs CONFIG_TUN.
@@ -24,7 +25,8 @@ TAG=tunvpn
 
 cfg() { uci -q get "tunvpn.main.$1"; }
 enabled() { [ "$(cfg enabled)" = 1 ]; }
-running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+# the pid must still be our openvpn: after a crash the pid can belong to another process
+running() { _p=$(cat "$PIDF" 2>/dev/null) && grep -q "$D/client.conf" /proc/$_p/cmdline 2>/dev/null; }
 
 render() {
 	proto=$(cfg proto); [ "$proto" = udp ] || proto=tcp
@@ -94,26 +96,41 @@ start() {
 	[ -s "$D/ca.crt" ] || { logger -t $TAG "no CA certificate installed"; return 1; }
 	render
 	"$OVPN" --config "$D/client.conf" --cd "$D" --daemon tunvpn --writepid "$PIDF" \
-		--log-append /tmp/tunvpn.log || { logger -t $TAG "openvpn failed to start"; return 1; }
+		--log-append /tmp/tunvpn.log 9>&- || { logger -t $TAG "openvpn failed to start"; return 1; }
 	logger -t $TAG "openvpn started"
 }
 
 stop() {
 	running && kill "$(cat "$PIDF")"
 	for i in 1 2 3 4 5; do running || break; sleep 1; done
+	# still running, or an openvpn whose pid is not in the pid file: it would keep tun0 busy
+	for c in /proc/[0-9]*/cmdline; do
+		case "$({ tr '\0' ' ' < "$c"; } 2>/dev/null)" in *"--config $D/client.conf "*) c=${c#/proc/}; kill -9 "${c%/cmdline}" 2>/dev/null ;; esac
+	done
 	rm -f "$PIDF"
+}
+
+# locked <cmd>...: cron and the CGI may run at the same time (two unlocked starts = two openvpn on tun0)
+locked() {
+	if command -v flock >/dev/null; then
+		( flock 9; "$@" ) 9>$LOCK
+	elif command -v lock >/dev/null; then
+		lock $LOCK; "$@"; lock -u $LOCK
+	else
+		"$@"
+	fi
 }
 
 case "$1" in
 check)
 	enabled || exit 0
-	start
+	locked start
 	# rotate in place: openvpn keeps the file open (--log-append), a mv would leave it writing to a deleted file
 	[ -f /tmp/tunvpn.log ] && [ "$(wc -c < /tmp/tunvpn.log)" -gt 262144 ] && tail -c 65536 /tmp/tunvpn.log > /tmp/tunvpn.log.1 && cat /tmp/tunvpn.log.1 > /tmp/tunvpn.log; rm -f /tmp/tunvpn.log.1
 	;;
-restart) stop; enabled && start ;;
-start) start ;;
-stop) stop ;;
+restart) locked eval 'stop; enabled && start' ;;
+start) locked start ;;
+stop) locked stop ;;
 render) render ;;
 status)
 	m=no; grep -q ' tun$' /proc/misc && m=yes

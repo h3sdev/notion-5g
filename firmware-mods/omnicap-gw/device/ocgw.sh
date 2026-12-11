@@ -78,7 +78,7 @@ check)
 	if [ -z "$(pid)" ]; then
 		start
 		sleep 3
-		if [ -z "$(pid)" ]; then
+		if enabled && [ -z "$(pid)" ]; then   # disabled during the 3 s: disable already unblocked, stay so
 			block
 			logger -t $TAG "daemon not running: LAN blocked until it starts (see $LOG)"
 		fi
@@ -94,6 +94,10 @@ disable)
 	"$BIN" -uci omnicapgw -cleanup 2>/dev/null
 	unblock
 	rm -f /tmp/hosts/omnicap-gw; killall -HUP dnsmasq 2>/dev/null
+	# fast path back (the daemon bypassed it), unless the network parameter or the outbound VPN still needs the bypass
+	FP=/sys/kernel/fastpath/fp_forward/bypass_fastpath
+	[ -w $FP ] && [ ! -f /var/run/netparam.fastpath ] && ! iptables -C FORWARD -i br-lan -j VPNCLI_FWD 2>/dev/null &&
+		echo 0 2>/dev/null > $FP
 	logger -t $TAG "disabled, rules removed"
 	;;
 status)

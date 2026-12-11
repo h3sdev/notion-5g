@@ -9,13 +9,13 @@
 		this.onLoad = function(){
 			LoadWebPage("html/router/omnicapgw.html");
 			$('#lt_btnApply').click(save);
-			$('#lt_OCGW_btnFetch').click(function(){ post("action=fetchcert", true); });
+			$('#lt_OCGW_btnFetch').click(function(){ post("action=fetchcert", true, true); });
 			$('#lt_OCGW_btnUploadCert').click(uploadCert);
 			$('#lt_OCGW_btnRegister').click(register);
 			$('#ocgwCertSource').change(toggleSource);
 			$('#ocgwEnable, #ocgwHttps').change(toggleFields);
 			$('#ocgwClients').on('click', '.ocgwKick', function(){
-				post("action=kick&mac=" + encodeURIComponent($(this).attr('data-mac')), false);
+				post("action=kick&mac=" + encodeURIComponent($(this).attr('data-mac')), false, true);
 			});
 			request("GET", null, null);
 			if(timer){ clearInterval(timer); }
@@ -92,12 +92,13 @@
 			if(c.indexOf("BEGIN CERTIFICATE") < 0 || k.indexOf("PRIVATE KEY") < 0){
 				showMsgBox(T("lt_OCGW_title"), T("lt_OCGW_errPem")); return;
 			}
-			post("action=cert&cert_pem=" + enc(c) + "&key_pem=" + enc(k), true);
+			post("action=cert&cert_pem=" + enc(c) + "&key_pem=" + enc(k), true, true);
 		}
 
-		function post(data, notify){
+		// statusOnly: an action (fetch/upload certificate, kick) must not overwrite what the user typed and did not apply yet
+		function post(data, notify, statusOnly){
 			request("POST", data, function(ok, d){
-				$('#ocgwSecret, #ocgwAgentToken').val("");
+				if(!statusOnly){ $('#ocgwSecret, #ocgwAgentToken').val(""); }
 				if(ok){ $('#ocgwCertPem, #ocgwKeyPem').val(""); }
 				if(notify){
 					var errKey = { portal_url: "lt_OCGW_errUrl", nas_identifier: "lt_OCGW_errNas", radius_server: "lt_OCGW_errServer",
@@ -110,7 +111,7 @@
 						: (T("lt_fail") + (d && d.error ? " (" + d.error + ")" : ""));
 					showMsgBox(T("lt_OCGW_title"), msg);
 				}
-			});
+			}, statusOnly);
 		}
 
 		function toggleSource(){

@@ -309,7 +309,8 @@ wg_link() {
 	log "wireguard-go did not start"; return 1
 }
 devof() { [ "$1" = wg ] && echo wgcli || echo tun1; }
-ovpn_running() { [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
+# the pid must still be our openvpn: after a crash the pid can belong to another process
+ovpn_running() { _p=$(cat "$PIDF" 2>/dev/null) && grep -q "$D/run.conf" /proc/$_p/cmdline 2>/dev/null; }
 running() { if [ "$1" = wg ]; then [ -d /sys/class/net/wgcli ]; else ovpn_running; fi; }
 wg_fresh() { # latest handshake younger than 180 s
 	h=$(wg show wgcli latest-handshakes 2>/dev/null | awk '{print $2; exit}')

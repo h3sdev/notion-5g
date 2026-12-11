@@ -9,13 +9,13 @@
 		this.onLoad = function(){
 			LoadWebPage("html/router/tunvpn.html");
 			$('#lt_btnApply').click(save);
-			$('#lt_TVPN_btnReconnect').click(function(){ post("action=restart", true); });
+			$('#lt_TVPN_btnReconnect').click(function(){ post("action=restart", true, true); });
 			$('#lt_TVPN_btnCa').click(function(){
 				var c = $('#tvpnCaPem').val();
 				if(c.indexOf("BEGIN CERTIFICATE") < 0 || c.indexOf("PRIVATE KEY") >= 0){
 					showMsgBox(T("lt_TVPN_title"), T("lt_TVPN_errCa")); return;
 				}
-				post("action=ca&ca_pem=" + encodeURIComponent(c), true);
+				post("action=ca&ca_pem=" + encodeURIComponent(c), true, true);
 			});
 			$('#tvpnEnable').change(toggleFields);
 			request("GET", null, null);
@@ -46,16 +46,17 @@
 			post(data, true);
 		}
 
-		function post(data, notify){
+		// statusOnly: an action (reconnect, CA) must not overwrite what the user typed and did not apply yet
+		function post(data, notify, statusOnly){
 			request("POST", data, function(ok, d){
-				$('#tvpnPass').val("");
+				if(!statusOnly){ $('#tvpnPass').val(""); }
 				if(ok){ $('#tvpnCaPem').val(""); }
 				if(notify){
 					var msg = ok ? T("lt_succ") : (d && d.error == "ca_missing") ? T("lt_TVPN_errCaMissing")
 						: (T("lt_fail") + (d && d.error ? " (" + d.error + ")" : ""));
 					showMsgBox(T("lt_TVPN_title"), msg);
 				}
-			});
+			}, statusOnly);
 		}
 
 		function toggleFields(){

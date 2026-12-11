@@ -24,6 +24,10 @@
 # Usage: firewall.netparam.sh [apply|remove|status|check]
 
 TAG=netparam
+# cron runs vpncli.sh/ocgw.sh in the same second and fw3 reloads at any time: without -w iptables fails at once
+# on the xtables lock (the rule would be missing until the next reload, and fastpath() would misread VPNCLI_FWD)
+iptables() { command iptables -w "$@"; }
+ip6tables() { command ip6tables -w "$@"; }
 
 cfg() { uci -q get "netparam.main.$1"; }
 

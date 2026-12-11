@@ -24,7 +24,7 @@
 				request("POST", "action=show&name=" + encodeURIComponent($(this).attr('data-name')), function(ok, d){
 					if(!ok){ msg(errText(d && d.error)); return; }
 					$('#vpncName').val(d.name); $('#vpncType').val(d.type); $('#vpncContent').val(d.content); $('#vpncFile').val("");
-					$('#vpncContent')[0].scrollIntoView(); $('#vpncContent').focus();
+					if($('#vpncContent').length){ $('#vpncContent')[0].scrollIntoView(); $('#vpncContent').focus(); }   // left the page meanwhile
 				}, "none");
 			});
 			request("GET", null, null);
@@ -154,7 +154,9 @@
 			$('#vpncWarn').text(warn);
 			$('#lt_VPNC_wgMissing').toggle(!d.wg_supported);
 			// follow the end of the log unless the user scrolled up to read
-			var lg = $('#vpncLog')[0], atEnd = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 20;
+			var lg = $('#vpncLog')[0];
+			if(!lg){ return; }   // left the page while this request was in flight
+			var atEnd = lg.scrollHeight - lg.scrollTop - lg.clientHeight < 20;
 			$('#vpncLog').text((s.log || []).join("\n"));
 			if(atEnd){ lg.scrollTop = lg.scrollHeight; }
 			if(mode == "status"){ return; }

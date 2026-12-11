@@ -2,6 +2,25 @@
 
 **Product:** Notion 5G CPE (H3S P52HL, ASR1901) · **Requested by:** H3S (Colombia)
 
+## Update over package 2026-12-09-1826 (fixes for rare timing cases)
+
+We tested your firmware built from `h3s-firmware-oem-2026-12-09-1826.zip` end to end: everything works, including
+the WireGuard kernel module (thank you: WireGuard through the outbound VPN is now about 4 times faster). This package
+fixes rare cases that only happen when two actions coincide in the same second, or after a crash. Each one was
+reproduced on your firmware and verified fixed. **It replaces the 1826 package completely**; only the files below
+differ. Nothing changes in the kernel, the modules or the build.
+
+| Fix | Files |
+|---|---|
+| **Network parameter:** its rules could be missing when another script was changing firewall rules in the same second (`iptables` failed on the xtables lock, and the script still reported success). It now waits for the lock (`-w`). | `/system/etc/firewall.netparam.sh` |
+| **Captive portal:** disabling it while the crontab check was restarting it could leave the LAN blocked with the portal off. Turning it off now also restores the fast path, unless the network parameter or the outbound VPN still needs it bypassed. | `/usr/sbin/ocgw.sh` |
+| **Management VPN:** a restart from the web page at the same moment as the crontab check could start two OpenVPN processes, and Stop did not end them. Now serialized with a lock (`flock`), and Stop also ends any leftover process. | `/usr/sbin/tunvpn.sh` |
+| **Management VPN and outbound VPN:** after an OpenVPN crash, a pid file pointing to an unrelated process prevented the restart, and Restart killed that process. The pid is now checked against the OpenVPN command line. | `/usr/sbin/tunvpn.sh`, `/usr/sbin/vpncli.sh` |
+| **Web pages:** Reconnect, Install CA, certificate and kick no longer overwrite fields typed but not applied yet; Apply of the network parameter no longer stays grey if the first load fails; two harmless JavaScript console errors removed. | `/system/etc/www/js/panel/router/tunvpn.js`, `omnicapgw.js`, `netparam.js`, `vpncli.js` |
+
+Every other file is unchanged (same bytes as 1826), except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only
+its embedded build stamp differs; keep the one you have.
+
 ## Update over package 2026-12-07-2319 (one improvement to the outbound VPN, one optional request)
 
 We tested your firmware built from `h3s-firmware-oem-2026-12-07-2319.zip` end to end: both fixes of that package
