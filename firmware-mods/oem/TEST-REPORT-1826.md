@@ -22,6 +22,7 @@ Método: interfaz web (Playwright) + celular Samsung por ADB/CDP; SSH solo para 
 | 15 | Velocidad WireGuard con el módulo del kernel (router ↔ peer userspace netstack en el WSL del i7 por la LAN, `nc` 15 s) | **Subida 332 Mbps, bajada 273 Mbps**, CPU 40-58 % libre, ~1 MB de RAM durante la prueba. Antes con wireguard-go (GOMEMLIMIT 12 MiB): ~72 Mbps y 4-6 MB |
 | 16 | Banda ancha dual "Ethernet (preferido) + Red móvil" con VPN Surfshark y portal: cable WAN quitado por una persona | OK: puerto 0 sin enlace 19:07:24 → ruta por la SIM 19:07:25 (1 s); celular siempre por la VPN (63 lecturas, ninguna por SIM/cable) |
 | 17 | Cable reconectado | OK: enlace 19:30:40 → `wan` online y ruta por el cable 19:30:42-43 (2-3 s); VPN conectada y celular por la VPN |
+| 18 | Repetición limpia del corte (la 1.ª tuvo el cable mal reconectado y el i7 sin red un rato) | OK: sin enlace 19:34:04 → SIM 19:34:06; enlace 19:36:43 → DHCP 192.168.2.85 en el mismo segundo → `wan` online 19:36:46; celular por la VPN en las 35 lecturas, ninguna fuera |
 
 Hallazgo nuestro (no del fabricante, `vpncli.js` idéntico al paquete): si la respuesta del estado llega después de salir
 de la página, `$('#vpncLog')[0]` es `undefined` y salta `Cannot read properties of undefined (reading 'scrollHeight')`.
