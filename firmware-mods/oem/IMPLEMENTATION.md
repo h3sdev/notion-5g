@@ -10,13 +10,22 @@ fixes rare cases that only happen when two actions coincide in the same second, 
 reproduced on your firmware and verified fixed. **It replaces the 1826 package completely**; only the files below
 differ. Nothing changes in the kernel, the modules or the build.
 
-| Fix | Files |
-|---|---|
-| **Network parameter:** its rules could be missing when another script was changing firewall rules in the same second (`iptables` failed on the xtables lock, and the script still reported success). It now waits for the lock (`-w`). | `/system/etc/firewall.netparam.sh` |
-| **Captive portal:** disabling it while the crontab check was restarting it could leave the LAN blocked with the portal off. Turning it off now also restores the fast path, unless the network parameter or the outbound VPN still needs it bypassed. | `/usr/sbin/ocgw.sh` |
-| **Management VPN:** a restart from the web page at the same moment as the crontab check could start two OpenVPN processes, and Stop did not end them. Now serialized with a lock (`flock`), and Stop also ends any leftover process. | `/usr/sbin/tunvpn.sh` |
-| **Management VPN and outbound VPN:** after an OpenVPN crash, a pid file pointing to an unrelated process prevented the restart, and Restart killed that process. The pid is now checked against the OpenVPN command line. | `/usr/sbin/tunvpn.sh`, `/usr/sbin/vpncli.sh` |
-| **Web pages:** Reconnect, Install CA, certificate and kick no longer overwrite fields typed but not applied yet; Apply of the network parameter no longer stays grey if the first load fails; two harmless JavaScript console errors removed. | `/system/etc/www/js/panel/router/tunvpn.js`, `omnicapgw.js`, `netparam.js`, `vpncli.js` |
+**Your firmware of 2026-12-14 (kernel #31, Dec 14 09:27) has only part of this package.** `vpncli.sh`, `ocgw.sh`
+and `firewall.netparam.sh` are correct. Missing: the last lines of `/usr/sbin/tunvpn.sh` (the `check`, `restart`,
+`start` and `stop` lines must call `locked ...`; without them the new lock is never used), and the 4 web page `.js`
+files, which are still the 1826 ones. **Please copy these 8 files from `files/` byte for byte, do not edit them by
+hand**, then check each one on the device with `md5sum`: it must show exactly the MD5 in the table.
+
+| Fix | File (copy from `files/`) | MD5 on the device |
+|---|---|---|
+| **Network parameter:** its rules could be missing when another script was changing firewall rules in the same second (`iptables` failed on the xtables lock, and the script still reported success). It now waits for the lock (`-w`). | `/system/etc/firewall.netparam.sh` | `f30c650603dc0689eb794c22b6053715` |
+| **Captive portal:** disabling it while the crontab check was restarting it could leave the LAN blocked with the portal off. Turning it off now also restores the fast path, unless the network parameter or the outbound VPN still needs it bypassed. | `/usr/sbin/ocgw.sh` | `c95d5c0a591fa4bb8053b98ecf168a3a` |
+| **Management VPN:** a restart from the web page at the same moment as the crontab check could start two OpenVPN processes, and Stop did not end them. Now serialized with a lock (`flock`), and Stop also ends any leftover process. Also the pid check below. | `/usr/sbin/tunvpn.sh` | `d6a59ded913c583b2a4ca756feb44fa6` |
+| **Outbound VPN:** after an OpenVPN crash, a pid file pointing to an unrelated process prevented the restart, and Restart killed that process. The pid is now checked against the OpenVPN command line (same fix in `tunvpn.sh`). | `/usr/sbin/vpncli.sh` | `f6435d3448764ab774912453a2f9ed86` |
+| **Web pages:** Reconnect and Install CA no longer overwrite fields typed but not applied yet. | `/system/etc/www/js/panel/router/tunvpn.js` | `ab9dde7406b23f6fd9e78389b797c784` |
+| **Web pages:** Fetch certificate, upload certificate and kick no longer overwrite fields typed but not applied yet. | `/system/etc/www/js/panel/router/omnicapgw.js` | `921e7078d7b23791a73aa74add2be2fb` |
+| **Web pages:** Apply of the network parameter no longer stays grey if the first load fails. | `/system/etc/www/js/panel/router/netparam.js` | `a4e7df0ce00dbe2fdb119bfe04b0e83f` |
+| **Web pages:** two harmless JavaScript console errors removed (leaving the outbound VPN page while it refreshes). | `/system/etc/www/js/panel/router/vpncli.js` | `5c8dfba492139d566ac3892d0d8b6e8d` |
 
 Every other file is unchanged (same bytes as 1826), except `/usr/sbin/omnicap-gw`: rebuilt from the same code, only
 its embedded build stamp differs; keep the one you have.
