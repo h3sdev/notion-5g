@@ -76,6 +76,24 @@ Los `.py` se ejecutan en el WSL del i7 desde el repo (`python3 firmware-mods/oem
 - **TTL:** la regla solo cuenta lo que no va por fast path. Comparar el contador de la regla con `tx` de `ccinet0` con el celular descargando.
 - Restablecimiento de fábrica: deja modo WAN NINGUNO y todas nuestras funciones apagadas; hay que volver a cargar el perfil de VPN.
 
+## 6b. Cuota de compartir de la SIM (para probar el parámetro de red de verdad)
+
+El operador detecta el uso compartido por el TTL: el tráfico del propio equipo sale con 64, el de un cliente
+detrás del router con 63. Con la cuota de compartir agotada, el tráfico con 63 ni siquiera abre la conexión
+(`SYN_SENT UNREPLIED`); el parámetro de red (TTL 64) lo vuelve a dejar pasar.
+
+- **¿Se renovó?** Regla temporal en el router, DESPUÉS de la de netparam y solo hacia un servidor de prueba:
+  `iptables -t mangle -A POSTROUTING -o ccinet+ -d 141.95.207.211 -m comment --comment h3stest -j TTL --ttl-set 63`
+  y desde el i7 (sale por el router):
+  `curl -s -m 25 -o /dev/null --resolve proof.ovh.net:443:141.95.207.211 -w "%{http_code} %{size_download}" https://proof.ovh.net/files/100Mb.dat`.
+  Descarga = cuota disponible; sin respuesta = agotada. El contador de la regla (`iptables -t mangle -L POSTROUTING -v`) confirma que se aplicó.
+  Solo ese servidor va con 63: el resto del i7 y el celular siguen con 64 (netparam), así que no se pierde el acceso.
+- **Agotarla:** `~/notion-build/exhaust.sh` en el WSL del i7, lanzado desacoplado
+  (`Invoke-CimMethod Win32_Process Create` con `wsl -d Ubuntu-22.04 -- bash /home/ubudev/notion-build/exhaust.sh`):
+  repite 1Gb.dat de OVH, anota en `~/notion-build/exhaust.log` y para con 3 vueltas sin datos (BLOCKED) o 30 GB.
+- **Después:** quitar la regla (`-D` igual que `-A`), probar con el celular/i7 con la opción apagada (sin salida) y encendida (sale).
+- Trampas: el `wget`/`nc` de BusyBox del router no sirven (sin `-w`, falla con redirecciones); tele2 (90.130.70.73) no responde por esta SIM; OVH por http redirige a https.
+
 ## 7. Orden recomendado (≈2 h con el celular)
 
 1. Verificar archivos (`verify-firmware.sh`, `verify-device.sh`) y pruebas de interfaz (`netparam/tools/test_cgi.py`, `test_ui.py`, `vpncli/tools/test_ui_vpncli.py`, `lib/test_register_ui.py`).
