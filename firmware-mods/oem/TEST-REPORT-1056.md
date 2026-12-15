@@ -23,15 +23,18 @@ se armó 1056 con "copiar, no editar" y el MD5 de cada archivo.
 | 7 | `verify-device.sh` | Solo el FAIL de permisos de la fila 2 |
 | 8 | Registro del portal (`test_register_ui.py`) | ALL OK: corriendo con login seguro, NAS y URL de omnicap, certificado descargado |
 | 9 | Cuota de compartir de la SIM | **Renovada** (14-dic 23:15): con TTL 63 hacia un servidor de prueba la conexión pasa (21 MB a ~7 Mbps). Agotándola desde las 23:20, ver abajo |
+| 10 | Reinicio (lo apagó Diego para ponerle powerbank, 15-dic 00:07) | OK: al minuto portal corriendo, VPN de gestión conectada (10.77.88.2), reglas de netparam puestas, sin reinicios inesperados en `/data/eeh_journal.txt` |
+| 11 | Portal con el celular (MAC nueva) | OK: sin internet → redirección a `cautivo.h3s-iot.com` → registro → internet (IP de la SIM) |
+| 12 | VPN de salida Surfshark por la web (`gui_vpn.py`) | ALL OK; celular sale por Surfshark (84.17.40.106, US) |
+| 13 | Kill switch ("permitir sin VPN" apagado, protocolo de la VPN bloqueado en el router) | OK: túnel caído, **0 conexiones del celular o del i7 saliendo por la SIM**, 325 intentos de reconexión bloqueados; al quitar el bloqueo reconecta solo. Bloquear solo la IP del servidor no sirve: reconecta a otro servidor de Surfshark (correcto) |
+| 14 | Sesión del portal tras el kill switch | Cerrada por inactividad (`cause=4`, idle 300 s del plan): correcto; al volver a entrar, el celular sale por la VPN (149.50.212.158, US) |
 
 ## Pendiente
 
-1. Terminar de agotar la cuota de compartir (`~/notion-build/exhaust.log` en el WSL del i7) y entonces probar el
-   parámetro de red real: con la opción apagada el celular/i7 sin salida por la SIM; encendida, sale.
-2. Celular (no aparece por ADB: conectarlo por USB al i7 y a la Wi-Fi del router): portal (sin registro → redirección →
-   internet), VPN de salida Surfshark (IP pública = servidor VPN) y kill switch.
-3. Banda ancha dual (corte de cable con persona, SIM con `gui_mobiledata.py`) con portal y VPN encendidos.
-4. `test_ui_vpncli.py` (desacoplado, porque deja al i7 sin red).
-5. Reinicio (fast path, portal y VPN a los 4 min; `/data/eeh_journal.txt`).
-6. Restablecimiento de fábrica al final.
-7. Mensaje al fabricante: nota de permisos 0755 y copia sin pasar por Windows (no urgente).
+1. Terminar de agotar la cuota de compartir: 2230 MB consumidos hasta 00:22 (el "BLOCKED" de esa corrida fue el
+   kill switch, no el operador); reiniciado 00:29 con la VPN de salida apagada (`~/notion-build/exhaust.log`).
+   Cuando corte el operador: quitar las 2 reglas `h3stest` y probar el parámetro de red (apagado: sin salida; encendido: sale).
+2. Banda ancha dual (corte de cable con persona, SIM con `gui_mobiledata.py`) con portal y VPN encendidos.
+3. `test_ui_vpncli.py` (desacoplado, porque deja al i7 sin red).
+4. Restablecimiento de fábrica al final.
+5. Mensaje al fabricante: nota de permisos 0755 y copia sin pasar por Windows (no urgente).

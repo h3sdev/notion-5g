@@ -92,6 +92,7 @@ detrás del router con 63. Con la cuota de compartir agotada, el tráfico con 63
   (`Invoke-CimMethod Win32_Process Create` con `wsl -d Ubuntu-22.04 -- bash /home/ubudev/notion-build/exhaust.sh`):
   repite 1Gb.dat de OVH, anota en `~/notion-build/exhaust.log` y para con 3 vueltas sin datos (BLOCKED) o 30 GB.
 - **Después:** quitar la regla (`-D` igual que `-A`), probar con el celular/i7 con la opción apagada (sin salida) y encendida (sale).
+- Con la VPN de salida encendida la descarga va dentro del túnel (TTL 64 del router) y no gasta cuota: apagarla. El kill switch también corta al i7 (es cliente del router): el lazo marca un falso BLOCKED, y el acceso que queda es la VPN de gestión (`root@10.77.88.2` desde h3s-dev).
 - Trampas: el `wget`/`nc` de BusyBox del router no sirven (sin `-w`, falla con redirecciones); tele2 (90.130.70.73) no responde por esta SIM; OVH por http redirige a https.
 
 ## 7. Orden recomendado (≈2 h con el celular)
